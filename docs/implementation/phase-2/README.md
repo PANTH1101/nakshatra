@@ -39,7 +39,7 @@ No business features (jobs, applications, interviews, offers) are part of this p
 
 ## Decisions — All Resolved
 
-All 11 decisions below are **DECIDED**. Do not deviate from these decisions during implementation.
+> **Decisions finalized: 2025-07-25.** All 11 decisions below are **DECIDED**. Do not deviate from these decisions during implementation.
 
 ---
 

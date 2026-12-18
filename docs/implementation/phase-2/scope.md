@@ -18,9 +18,27 @@ All 11 open decisions for Phase 2 are now resolved. The table below is the autho
 | OD-10 | Super-admin bootstrap | One-time bootstrap command from env vars; no public admin registration endpoint; password change required after provisioning |
 | OD-11 | Rate limiting | Bucket4j (in-memory); login 5 attempts/15 min → 15-min lockout; generic failure messages; no permanent lockouts |
 
----
+## Confirmed Technical Constraints
 
-## In Scope
+The following technical constraints are locked for Phase 2 and must be respected during implementation.
+
+| Constraint | Detail |
+|---|---|
+| JWT access-token lifetime | Exactly 10 minutes (600 seconds). Configured via environment variable (never hardcoded). |
+| Refresh-token lifetime | Exactly 7 days. Configured via environment variable. |
+| Refresh-token rotation | Atomic: revoke old + issue new in one `@Transactional` service call. |
+| Reuse detection | On second use of a replaced token: revoke all tokens in the same rotation family, return 401. |
+| Cookie attributes | `HttpOnly`, `Secure` (production only), `SameSite=Strict` (or `Lax` — confirm during implementation), `Path=/api/v1/auth/refresh`. |
+| Token storage | Hashes only (BCrypt or SHA-256). Raw values never written to the database. |
+| Rate limiting implementation | Bucket4j `ConcurrentHashMap`-backed in-memory buckets. Single-instance only. |
+| Email abstraction | `JavaMailSender`-backed `EmailService` interface. No provider hardcoded. |
+| SMTP env vars | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`. |
+| Bootstrap env vars | `BOOTSTRAP_ADMIN_ENABLED`, `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`. |
+| JWT signing key | Loaded from environment variable. Never hardcoded. HS256 or RS256 — confirm algorithm during Milestone 2.3. |
+| No Redis | Redis is not added in Phase 2. In-memory rate limiting and DB-persisted refresh tokens are sufficient. |
+| No localStorage | Neither access nor refresh tokens are ever stored in `localStorage`. |
+
+---
 
 ### User Registration
 - A new user can register with an email address, password, and role selection.

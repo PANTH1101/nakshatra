@@ -10,6 +10,19 @@ This is the only new migration file for Phase 2. It creates all four tables belo
 
 ---
 
+## Primary Key Type: Implementation Decision
+
+The following tables show `bigserial` as the primary key type. UUID is an equally valid alternative.
+
+| Option | Pros | Cons |
+|---|---|---|
+| `bigserial` | Compact, fast B-tree index, simple FK joins | Sequential — exposes row count; not portable across shards |
+| `uuid DEFAULT gen_random_uuid()` | Globally unique, non-sequential, works across distributed systems | Larger index; random UUIDs can fragment B-tree indexes (use UUID v7 or `gen_random_uuid()` for approximately sequential behavior on PG 16) |
+
+**Confirm during Milestone 2.1 implementation.** Either is valid for Phase 2 scale. The `app.refresh_tokens.replaced_by_token_id` self-referencing FK works with both. If UUID is chosen, all FK columns must also change to `uuid`.
+
+---
+
 ## Table: `app.users`
 
 The central identity table for all platform users.
@@ -18,7 +31,7 @@ The central identity table for all platform users.
 CREATE TABLE app.users (
     id            bigserial     PRIMARY KEY,
     email         varchar(255)  NOT NULL,
-    password_hash varchar(255)  NULL,        -- NULL for OAuth-only accounts
+    password_hash varchar(255)  NULL,        -- NULL for OAuth2-only accounts (OD-7)
     role          varchar(20)   NOT NULL,    -- APPLICANT | RECRUITER | ADMIN
     status        varchar(30)   NOT NULL,    -- PENDING_VERIFICATION | ACTIVE | SUSPENDED
     created_at    timestamptz   NOT NULL DEFAULT now(),
@@ -27,46 +40,57 @@ CREATE TABLE app.users (
 );
 ```
 
-**Notes:**
-- `password_hash` is nullable to support Google OAuth2 accounts that have no password.
-- `role` and `status` are stored as `varchar` mapped to Java enums at the application layer. This avoids PostgreSQL `CREATE TYPE` migrations when enum values are added, at the cost of stricter DB-level constraint enforcement.
-- **Account status values (OD-8, DECIDED):** `PENDING_VERIFICATION` (registered, email not yet verified), `ACTIVE` (email verified, account usable), `SUSPENDED` (admin action). `DEACTIVATED` is not in scope for Phase 2.
-- **Status transition rules (OD-8, DECIDED):**
-  - Register → `PENDING_VERIFICATION`
-  - Verify email → `ACTIVE`
-  - Admin suspend → `SUSPENDED`
-  - Admin restore → `ACTIVE` (only if email verified)
-  - Suspended users cannot authenticate.
-  - No permanent account deletion.
-- An index on `email` is implicit from the unique constraint.
+**Column notes:**
+- `password_hash`: nullable to support Google OAuth2 accounts that have no password (OD-7).
+- `role`: stored as `varchar`, mapped to `Role` Java enum at application layer. Using `varchar` avoids PostgreSQL `CREATE TYPE` migration when enum values change.
+- `status`: stored as `varchar`, mapped to `UserStatus` Java enum. Values: `PENDING_VERIFICATION`, `ACTIVE`, `SUSPENDED`. `DEACTIVATED` is not in scope (removed by OD-8).
+
+**Status transitions (OD-8 — CONFIRMED):**
+- Register → `PENDING_VERIFICATION`
+- Verify email → `ACTIVE`
+- Admin suspend → `SUSPENDED`
+- Admin restore → `ACTIVE` (only if email is already verified)
+- Suspended users cannot authenticate; all existing refresh tokens revoked on suspension.
+
+**Indexes:**
+- Unique constraint on `email` creates an implicit index — no separate `CREATE INDEX` needed.
+- Application must normalize email to lowercase before storage to avoid case-insensitive duplicate issues.
 
 ---
 
 ## Table: `app.refresh_tokens`
 
-Stores server-side refresh-token records. Storage in PostgreSQL is confirmed by OD-4.
+Stores server-side refresh-token records. OD-4 confirms PostgreSQL storage.
 
 ```sql
 CREATE TABLE app.refresh_tokens (
     id                   bigserial     PRIMARY KEY,
     user_id              bigint        NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
     token_hash           varchar(255)  NOT NULL,
-    expires_at           timestamptz   NOT NULL,
-    revoked_at           timestamptz   NULL,
+    expires_at           timestamptz   NOT NULL,                -- 7 days from issuance (OD-2)
+    revoked_at           timestamptz   NULL,                    -- NULL = active; timestamp = revoked
     created_at           timestamptz   NOT NULL DEFAULT now(),
     replaced_by_token_id bigint        NULL REFERENCES app.refresh_tokens(id)
 );
 
-CREATE INDEX idx_refresh_tokens_user_id ON app.refresh_tokens(user_id);
+CREATE INDEX idx_refresh_tokens_token_hash ON app.refresh_tokens(token_hash);
+CREATE INDEX idx_refresh_tokens_user_id    ON app.refresh_tokens(user_id);
 ```
 
-**Notes (decisions now confirmed):**
-- **OD-4 (DECIDED):** Only the **hash** of the refresh token is stored. The raw token is returned to the client once and never persisted.
-- **OD-3 (DECIDED):** `replaced_by_token_id` supports rotate-on-use. When a refresh token is used, it is replaced by a new token; this column records the successor. Following the chain of `replaced_by_token_id` values identifies the token family. If a token that has already been replaced is presented again (reuse detection), the entire family is revoked.
-- `revoked_at` is `NULL` for active tokens and set to the revocation timestamp when revoked. This replaces the previous `revoked boolean` column.
-- `ON DELETE CASCADE` removes tokens when the user account is deleted.
-- The index on `user_id` supports efficient lookup of all tokens for a user (e.g. logout-all-devices).
-- **OD-5 (DECIDED):** The raw refresh token value is delivered to the client via an `HttpOnly Secure` cookie with an appropriate `SameSite` policy. It is never accessible via JavaScript and never stored in `localStorage`. The access token is returned in the response body and sent via `Authorization: Bearer` header.
+**Column notes:**
+- `token_hash`: only the hash of the raw refresh token is stored (BCrypt or SHA-256). The raw value is returned to the client once and never persisted (OD-4).
+- `revoked_at`: a nullable timestamp (not a boolean) so revocation time is auditable. `NULL` means the token is active.
+- `replaced_by_token_id`: self-referencing FK. When a token is rotated, the old token's `replaced_by_token_id` is set to the new token's `id`. Following this chain identifies the full rotation family (OD-3).
+- `ON DELETE CASCADE`: removes all tokens when the user account is deleted.
+
+**Reuse detection logic (OD-3 — CONFIRMED):**
+If a token with a non-null `replaced_by_token_id` is presented (meaning it has already been rotated), the service must:
+1. Traverse the rotation chain from that token to find all tokens in the family.
+2. Set `revoked_at` on every token in the family.
+3. Return `401 Unauthorized` and require re-authentication.
+
+**Token transport (OD-5 — CONFIRMED):**
+The raw refresh token is delivered to the client via an `HttpOnly Secure` cookie with `SameSite=Strict` (or `Lax` — confirm during implementation) and `Path=/api/v1/auth/refresh`. It is never accessible via JavaScript and never placed in the response body.
 
 ---
 
@@ -79,18 +103,22 @@ CREATE TABLE app.email_verification_tokens (
     id         bigserial     PRIMARY KEY,
     user_id    bigint        NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
     token_hash varchar(255)  NOT NULL,
-    expires_at timestamptz   NOT NULL,
-    used       boolean       NOT NULL DEFAULT false,
+    expires_at timestamptz   NOT NULL,       -- 24 hours from creation (OD-9)
+    used_at    timestamptz   NULL,            -- NULL = not yet used; timestamp = consumed
     created_at timestamptz   NOT NULL DEFAULT now()
 );
 
-CREATE INDEX idx_email_verification_tokens_user_id ON app.email_verification_tokens(user_id);
+CREATE INDEX idx_email_verification_tokens_token_hash ON app.email_verification_tokens(token_hash);
+CREATE INDEX idx_email_verification_tokens_user_id    ON app.email_verification_tokens(user_id);
 ```
 
-**Notes:**
-- `used = true` after the token has been consumed. Reuse of a consumed token must be rejected.
-- **OD-9 (DECIDED):** Verification is mandatory before login is permitted. When a resend is requested, any existing unused token for the same user is invalidated (marked `used = true`) before the new token is created.
-- Expired or used tokens should be periodically cleaned up (cleanup strategy not yet decided).
+**Column notes:**
+- `token_hash`: only the hash is stored. The raw token is emailed to the user and never persisted.
+- `used_at`: nullable timestamp (not a boolean) so consumption time is auditable. A token is considered used when `used_at IS NOT NULL`.
+- `expires_at`: 24 hours from `created_at` (OD-9). Tokens are rejected if `now() > expires_at`, even if `used_at IS NULL`.
+
+**Resend behavior (OD-9 — CONFIRMED):**
+When a resend is requested, the service sets `used_at = now()` on all existing tokens for the user where `used_at IS NULL`, before creating the new token. Only the most recently issued token is valid at any time.
 
 ---
 
@@ -103,43 +131,52 @@ CREATE TABLE app.password_reset_tokens (
     id         bigserial     PRIMARY KEY,
     user_id    bigint        NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
     token_hash varchar(255)  NOT NULL,
-    expires_at timestamptz   NOT NULL,
-    used       boolean       NOT NULL DEFAULT false,
+    expires_at timestamptz   NOT NULL,       -- 1 hour from creation
+    used_at    timestamptz   NULL,            -- NULL = not yet used; timestamp = consumed
     created_at timestamptz   NOT NULL DEFAULT now()
 );
 
-CREATE INDEX idx_password_reset_tokens_user_id ON app.password_reset_tokens(user_id);
+CREATE INDEX idx_password_reset_tokens_token_hash ON app.password_reset_tokens(token_hash);
+CREATE INDEX idx_password_reset_tokens_user_id    ON app.password_reset_tokens(user_id);
 ```
 
-**Notes:**
-- Same single-use and expiry enforcement as email verification tokens.
-- A new reset request invalidates (marks `used = true`) any existing unused token for the same user, so only the most recent token is valid.
+**Column notes:**
+- `expires_at`: 1 hour from `created_at`. Shorter than verification tokens because password reset is higher-risk.
+- `used_at`: nullable timestamp. A token is considered used when `used_at IS NOT NULL`.
+- A new reset request sets `used_at = now()` on all existing unused tokens for the user before creating the new one.
+- After a successful password reset, the service must also set `revoked_at` on all active `app.refresh_tokens` for that user.
 
 ---
 
-## Entity Relationships
+## Entity Relationships (Phase 2)
 
 ```
 app.users (1) ──< app.refresh_tokens              (many per user; self-referencing via replaced_by_token_id for rotation chain)
-app.users (1) ──< app.email_verification_tokens   (many per user, one active at a time)
-app.users (1) ──< app.password_reset_tokens       (many per user, one active at a time)
+app.users (1) ──< app.email_verification_tokens   (many per user; one active/unused at a time)
+app.users (1) ──< app.password_reset_tokens       (many per user; one active/unused at a time)
 ```
 
 ---
 
 ## Decided Schema Impacts
 
-| Decision | Impact | Status |
+| Decision | Schema Impact | Status |
 |---|---|---|
-| OD-3: Rotation on use with reuse detection | `replaced_by_token_id` column on `refresh_tokens`; `revoked_at` timestamp instead of boolean | DECIDED |
-| OD-4: PostgreSQL storage, never raw tokens | `app.refresh_tokens` table with `token_hash` only | DECIDED |
-| OD-5: HttpOnly cookie for refresh, Bearer header for access | No schema impact; affects controller and security config | DECIDED |
-| OD-8: Account status model | `status` values are `PENDING_VERIFICATION`, `ACTIVE`, `SUSPENDED` | DECIDED |
-| OD-9: No login before verification | Enforced in login service logic, no additional schema needed | DECIDED |
-| OD-10: Super-admin bootstrap | Bootstrap command only; no seed row in migration SQL | DECIDED |
+| OD-2: 7-day refresh token lifetime | `expires_at` column on `refresh_tokens` | CONFIRMED |
+| OD-3: Rotation on use with reuse detection | `replaced_by_token_id` self-referencing FK; `revoked_at` timestamp (not boolean) on `refresh_tokens` | CONFIRMED |
+| OD-4: PostgreSQL storage, never raw tokens | `app.refresh_tokens` table with `token_hash` only | CONFIRMED |
+| OD-5: HttpOnly cookie for refresh, Bearer header for access | No schema impact — affects controller and Security config | CONFIRMED |
+| OD-7: Google OAuth2 | `password_hash` nullable on `users` | CONFIRMED |
+| OD-8: Account status model | `status` values: `PENDING_VERIFICATION`, `ACTIVE`, `SUSPENDED`. No `DEACTIVATED`. | CONFIRMED |
+| OD-9: No login before verification; 24h expiry | `email_verification_tokens.expires_at` = 24h; `used_at` timestamp | CONFIRMED |
+| OD-10: Super-admin bootstrap | Bootstrap inserts a row into `app.users` at runtime — not in migration SQL | CONFIRMED |
 
 ---
 
 ## Hibernate Entity Mapping Notes
 
-Each table must be mapped to a `@Entity` class with `@Table(schema = "app", name = "...")`. Enum fields (`role`, `status`) must use `@Enumerated(EnumType.STRING)` to match the `varchar` column type. All entities follow constructor injection and no-business-logic rules from `coding-standards.md`.
+Each table must be mapped to an `@Entity` class with `@Table(schema = "app", name = "...")`. Enum fields (`role`, `status`) must use `@Enumerated(EnumType.STRING)` to match the `varchar` column type. Timestamp fields should use `java.time.Instant` or `java.time.OffsetDateTime` to match `timestamptz`.
+
+All entities follow constructor injection and no-business-logic rules from `coding-standards.md`.
+
+Token entities (`RefreshToken`, `EmailVerificationToken`, `PasswordResetToken`) must not expose the `token_hash` value through any DTO or response object. The hash is for server-side lookup only.

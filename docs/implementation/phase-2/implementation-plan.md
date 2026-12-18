@@ -33,22 +33,36 @@ src/main/java/com/nakshatra/auth/
 
 ### Schema Notes (from resolved decisions)
 
-**`app.refresh_tokens` columns (OD-4, OD-3 — DECIDED):**
-| Column | Type | Notes |
-|---|---|---|
-| `id` | `bigserial` | Primary key |
-| `user_id` | `bigint` | FK to `app.users`, `ON DELETE CASCADE` |
-| `token_hash` | `varchar(255)` | Hashed token only; raw token never stored |
-| `expires_at` | `timestamptz` | 7-day expiry from issuance (OD-2) |
-| `revoked_at` | `timestamptz NULL` | `NULL` = active; set on revocation |
-| `created_at` | `timestamptz` | Defaults to `now()` |
-| `replaced_by_token_id` | `bigint NULL` | Self-referencing FK; records the successor token to support rotation chain and reuse detection (OD-3) |
+**All four tables are created by `V2__auth_schema.sql`.** Full table definitions are in `database-design.md`.
 
-**`app.users` status values (OD-8 — DECIDED):** `PENDING_VERIFICATION`, `ACTIVE`, `SUSPENDED`. Do not add `DEACTIVATED`.
+Key schema decisions confirmed for this milestone:
+
+| Column / Table | Decision | Detail |
+|---|---|---|
+| Primary key type | Confirm during implementation | `bigserial` (default) or `uuid DEFAULT gen_random_uuid()` — both valid; must be consistent across all four tables |
+| `refresh_tokens.revoked_at` | `timestamptz NULL` (not boolean) | NULL = active; set on revocation (OD-3) |
+| `refresh_tokens.replaced_by_token_id` | Self-referencing FK, nullable | Records the successor token for rotation chain and reuse detection (OD-3) |
+| `refresh_tokens.expires_at` | 7-day expiry from issuance | Configured in service, not enforced by DB constraint (OD-2) |
+| `email_verification_tokens.used_at` | `timestamptz NULL` (not boolean) | NULL = not yet used (OD-9) |
+| `email_verification_tokens.expires_at` | 24h from creation | OD-9 |
+| `password_reset_tokens.used_at` | `timestamptz NULL` (not boolean) | NULL = not yet used |
+| `password_reset_tokens.expires_at` | 1h from creation | |
+| `users.status` | `varchar(30)` | Values: `PENDING_VERIFICATION`, `ACTIVE`, `SUSPENDED`. No `DEACTIVATED`. (OD-8) |
+| `users.password_hash` | `varchar(255) NULL` | Nullable for OAuth2-only accounts (OD-7) |
+
+**Recommended indexes** (include in `V2__auth_schema.sql`):
+```sql
+CREATE INDEX idx_refresh_tokens_token_hash              ON app.refresh_tokens(token_hash);
+CREATE INDEX idx_refresh_tokens_user_id                 ON app.refresh_tokens(user_id);
+CREATE INDEX idx_email_verification_tokens_token_hash   ON app.email_verification_tokens(token_hash);
+CREATE INDEX idx_email_verification_tokens_user_id      ON app.email_verification_tokens(user_id);
+CREATE INDEX idx_password_reset_tokens_token_hash       ON app.password_reset_tokens(token_hash);
+CREATE INDEX idx_password_reset_tokens_user_id          ON app.password_reset_tokens(user_id);
+```
 
 ### Dependencies
 - Phase 1 complete; `app` schema exists.
-- OD-3, OD-4, OD-8 resolved (all DECIDED — see README.md).
+- OD-2, OD-3, OD-4, OD-7, OD-8, OD-9 resolved — all CONFIRMED (see README.md).
 
 ### Acceptance Criteria
 - `V2__auth_schema.sql` applies cleanly via Flyway.
@@ -93,14 +107,19 @@ src/main/java/com/nakshatra/auth/
 - Missing or invalid fields return `400` with field-level validation errors via the standard `ApiResponse` envelope.
 - Password is BCrypt-hashed in the database; plain text is never stored.
 - Newly registered user has status `PENDING_VERIFICATION`.
+- Registration creates an `email_verification_tokens` row (email send deferred to Milestone 2.6).
+- `ADMIN` role cannot be self-assigned at registration; attempting it returns `400`.
 
 ### Testing Requirements
-- Unit test: `UserService.register()` — happy path, duplicate email, password encoding.
+- Unit test: `UserService.register()` — happy path, duplicate email, password encoding, ADMIN role rejection.
 - Integration test: `POST /api/v1/auth/register` via `TestRestTemplate` — success, duplicate, validation failure.
 
 ### Explicit Exclusions
 - No login, no JWT, no email sending yet.
 - No Spring Security filter yet (endpoint is public in this milestone).
+
+### Milestone Dependencies
+- Requires: Milestone 2.1
 
 ---
 
@@ -152,6 +171,9 @@ src/main/resources/
 - No Spring Security filter yet.
 - Full refresh-token management deferred to Milestone 2.5.
 
+### Milestone Dependencies
+- Requires: Milestone 2.2
+
 ---
 
 ## Milestone 2.4 — Spring Security and RBAC
@@ -184,6 +206,9 @@ src/main/java/com/nakshatra/auth/
 
 ### Explicit Exclusions
 - CSRF configuration for the refresh cookie (HttpOnly cookie) is handled in Milestone 2.5 when the refresh cookie is introduced.
+
+### Milestone Dependencies
+- Requires: Milestone 2.3
 
 ---
 
@@ -231,6 +256,9 @@ No request DTO for refresh — the token is read from the `HttpOnly` cookie.
 ### Explicit Exclusions
 - Multi-device logout (revoke all tokens) deferred to Phase 12 admin panel unless decided otherwise.
 
+### Milestone Dependencies
+- Requires: Milestone 2.4
+
 ---
 
 ## Milestone 2.6 — Email Verification
@@ -276,6 +304,9 @@ src/main/java/com/nakshatra/auth/
 ### Explicit Exclusions
 - No HTML email templates required in Phase 2 (plain text acceptable unless decided otherwise).
 
+### Milestone Dependencies
+- Requires: Milestone 2.2 (registration), Milestone 2.1 (token tables)
+
 ---
 
 ## Milestone 2.7 — Password Reset
@@ -313,6 +344,9 @@ src/main/java/com/nakshatra/auth/
 
 ### Explicit Exclusions
 - No ability for authenticated users to change password via a separate endpoint (deferred to a later milestone).
+
+### Milestone Dependencies
+- Requires: Milestone 2.6 (email infrastructure), Milestone 2.1 (token table)
 
 ---
 
@@ -357,6 +391,9 @@ src/main/java/com/nakshatra/auth/
 ### Explicit Exclusions
 - No other OAuth2 providers in Phase 2 (GitHub, LinkedIn, etc.).
 
+### Milestone Dependencies
+- Requires: Milestones 2.1–2.5
+
 ---
 
 ## Milestone 2.9 — Final Security and Integration Testing
@@ -396,6 +433,9 @@ src/test/java/com/nakshatra/auth/
 
 ### Explicit Exclusions
 - No new features. Bug fixes only.
+
+### Milestone Dependencies
+- Requires: Milestones 2.1–2.8 (or 2.7 if Milestone 2.8 is deferred), and Milestone 2.10
 
 ---
 
@@ -445,3 +485,6 @@ src/main/java/com/nakshatra/auth/
 ### Explicit Exclusions
 - No distributed rate limiting (Redis-backed Bucket4j) in this milestone. Add if multi-instance deployment is adopted.
 - No public admin registration endpoint at any time.
+
+### Milestone Dependencies
+- Requires: Milestones 2.3, 2.6, 2.7 (login, verification resend, and password reset endpoints all exist)

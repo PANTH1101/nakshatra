@@ -90,3 +90,29 @@ Derived from `PaginationParametersTest` (unit) and `InfrastructureIntegrationTes
 - Apply least-privilege principle: expose only the Actuator endpoints needed (`health` only in Phase 1).
 - Flyway migration files must not contain hardcoded passwords or seed data with real credentials.
 - When Spring Security is added (Phase 2), all endpoints must be explicitly listed as permitted or secured — no implicit allow-all.
+
+## Security Coding Standards (Phase 2 and beyond)
+
+The following rules apply to all authentication and security-related code.
+
+**Token and password handling:**
+- Never log a raw password, password hash, JWT access token, or refresh token at any log level. If you must log context for a token operation, log only a non-sensitive identifier (user ID, token ID) — never the token value.
+- Always use BCrypt to hash passwords before persisting. Never compare plain-text passwords directly against stored values; always use `BCryptPasswordEncoder.matches()`.
+- Always hash refresh tokens, verification tokens, and password-reset tokens (BCrypt or SHA-256) before writing them to the database. The raw token is returned to the client once and never stored.
+- Use constant-time comparison when validating token hashes to prevent timing-based side-channel attacks. Use `MessageDigest.isEqual()` or `BCryptPasswordEncoder.matches()` — never `String.equals()` for token comparison.
+
+**Injection and transaction:**
+- Use constructor injection for all security components (`JwtService`, `RefreshTokenService`, `PasswordEncoder`, etc.). Declare fields `private final`. Do not use field injection for security beans.
+- Annotate refresh-token rotation service methods with `@Transactional`. Token rotation (revoke old + issue new) must be atomic. A partial rotation (new token issued but old not revoked, or vice versa) is a security defect.
+
+**Error handling:**
+- Authentication failure responses must use generic messages. Never reveal whether an email address exists, whether an account is locked, or which specific field was wrong. This applies to login, password reset, and verification resend endpoints.
+- Do not include token values, stack traces, or database identifiers in error response bodies.
+
+**Cookie security:**
+- Set the refresh-token cookie with `HttpOnly`, `Secure` (production), `SameSite=Strict` (or `Lax` — confirm during implementation), and `Path=/api/v1/auth/refresh`. Never set `SameSite=None` without `Secure`.
+- Never return a refresh token in a JSON response body. It is a cookie-only value.
+
+**Bootstrap:**
+- The admin bootstrap runner logs at `WARN` level, including the email address, when it creates an account. It never logs the password (plain or hashed) at any level.
+- Bootstrap must check for existing admins before creating one. If an admin exists, do nothing — no exception, no log beyond a `DEBUG`-level no-op note.
