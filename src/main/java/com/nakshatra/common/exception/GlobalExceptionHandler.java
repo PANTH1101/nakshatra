@@ -1,0 +1,49 @@
+package com.nakshatra.common.exception;
+
+import com.nakshatra.common.response.ApiError;
+import com.nakshatra.common.response.ApiResponse;
+import jakarta.validation.ConstraintViolationException;
+import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.FieldError;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+    @ExceptionHandler(ResourceNotFoundException.class)
+    ResponseEntity<ApiResponse<Void>> notFound(ResourceNotFoundException exception) { return response(HttpStatus.NOT_FOUND, exception.getMessage(), List.of()); }
+    @ExceptionHandler(InvalidRequestException.class)
+    ResponseEntity<ApiResponse<Void>> invalidRequest(InvalidRequestException exception) { return response(HttpStatus.BAD_REQUEST, exception.getMessage(), List.of()); }
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    ResponseEntity<ApiResponse<Void>> validation(MethodArgumentNotValidException exception) {
+        var errors = exception.getBindingResult().getFieldErrors().stream().map(this::toApiError).toList();
+        return response(HttpStatus.BAD_REQUEST, "Validation failed", errors);
+    }
+    @ExceptionHandler(ConstraintViolationException.class)
+    ResponseEntity<ApiResponse<Void>> constraintViolation(ConstraintViolationException exception) {
+        var errors = exception.getConstraintViolations().stream().map(v -> new ApiError(v.getPropertyPath().toString(), v.getMessage())).toList();
+        return response(HttpStatus.BAD_REQUEST, "Validation failed", errors);
+    }
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    ResponseEntity<ApiResponse<Void>> typeMismatch(MethodArgumentTypeMismatchException exception) { return response(HttpStatus.BAD_REQUEST, "Invalid value for '%s'".formatted(exception.getName()), List.of()); }
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    ResponseEntity<ApiResponse<Void>> malformedJson(HttpMessageNotReadableException exception) { return response(HttpStatus.BAD_REQUEST, "Malformed JSON request", List.of()); }
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    ResponseEntity<ApiResponse<Void>> methodNotSupported(HttpRequestMethodNotSupportedException exception) { return response(HttpStatus.METHOD_NOT_ALLOWED, "HTTP method is not supported", List.of()); }
+    @ExceptionHandler(Exception.class)
+    ResponseEntity<ApiResponse<Void>> unexpected(Exception exception) {
+        log.error("Unhandled request failure", exception);
+        return response(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred", List.of());
+    }
+    private ApiError toApiError(FieldError error) { return new ApiError(error.getField(), error.getDefaultMessage()); }
+    private ResponseEntity<ApiResponse<Void>> response(HttpStatus status, String message, List<ApiError> errors) { return ResponseEntity.status(status).body(ApiResponse.failure(message, errors)); }
+}
