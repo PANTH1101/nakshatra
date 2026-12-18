@@ -6,6 +6,9 @@ spring:
       ddl-auto: validate
   flyway:
     enabled: true
+    url: ${spring.datasource.url}
+    user: ${spring.datasource.username}
+    password: ${spring.datasource.password}
 logging:
   level:
     root: WARN
