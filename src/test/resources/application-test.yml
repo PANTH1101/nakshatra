@@ -18,3 +18,8 @@ app:
     expiration-seconds: 600
   refresh-token:
     cookie-secure: false
+  oauth2:
+    google:
+      client-id: test-google-client-id
+      client-secret: test-google-client-secret
+      redirect-uri: http://localhost:8080/api/v1/auth/oauth2/google/callback

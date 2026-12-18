@@ -379,35 +379,53 @@ Base path: `/api/v1/auth`
 
 ## GET /api/v1/auth/oauth2/google (Milestone 2.8)
 
-**Description:** Initiate Google OAuth2 login flow. Implemented in Milestone 2.8 after Milestones 2.1–2.5 are complete.
+**Description:** Initiate Google OAuth2 Authorization Code + PKCE (`S256`) login/registration flow.
 
 **Auth required:** No
 
+**Query parameter:** `role` (`APPLICANT` | `RECRUITER`, required). `ADMIN` is rejected with `400 Bad Request`.
+
 **Flow:**
-1. Browser is redirected to Google's OAuth2 consent screen.
-2. Google redirects to the configured callback URL.
-3. On success, a Nakshatra JWT (10-min access token + 7-day refresh cookie) is issued using the same mechanisms as password login.
+1. Server creates a short-lived `app.oauth_transactions` record (5-minute TTL) with `state`, PKCE `code_verifier`, selected `role`, and sets an `HttpOnly; SameSite=Lax` `oauth_binding` cookie.
+2. Browser is redirected (`302 Found`) to Google's authorization endpoint with `code_challenge_method=S256`.
+3. Callback `GET /api/v1/auth/oauth2/google/callback?code=...&state=...` validates `state`, `oauth_binding` cookie, exchanges `code` with PKCE `code_verifier`, and verifies the Google ID token (`RS256` signature via Google JWKS, `iss`, `aud`, `exp`, `sub`, `email_verified=true`).
+4. On success, issues a 10-minute Nakshatra JWT access token (`OAuth2LoginResponse`) and a 7-day `HttpOnly` `refresh_token` cookie.
+
+**Explicit Account Linking (Authenticated):**
+- `POST /api/v1/auth/oauth2/google/link/start` (Bearer JWT required, `{ "currentPassword": "..." }` for password accounts) → returns `{ "authorizationUrl": "..." }`.
+- `POST /api/v1/auth/oauth2/google/link/complete` (Bearer JWT required, `{ "code": "...", "state": "..." }` + `oauth_binding` cookie) → links Google `sub` to the authenticated user.
 
 **Success (after OAuth2 callback):**
-- New user: account is created with `ACTIVE` status (Google has verified the email), `password_hash = null`, and role `APPLICANT` (default for OAuth2 registration — confirm during implementation).
-- Existing user with matching verified email: account is linked after confirming that Google's email claim is marked as verified by Google. Requires explicit user confirmation if linking to a password-based account.
-- Existing user with matching **unverified** email claim: linking is refused. Never auto-link on an unverified email claim.
+- New user: account is created with `ACTIVE` status, `email_verified_at` set, `password_hash = null`, selected `role`, and `app.user_external_identities` row.
+- Existing Google-linked user: authenticated preserving existing roles (`SUSPENDED` rejected with `401`).
+- Existing password-based account with matching email: **not** auto-linked (`400 Bad Request`; requires explicit authenticated linking).
 
 **Response after callback:**
-- Access token returned in body (same `LoginResponse` structure as password login).
-- Refresh token set as `HttpOnly Secure` cookie (same attributes as password login).
+```json
+{
+  "success": true,
+  "message": "Google login successful.",
+  "data": {
+    "accessToken": "eyJhbGciOiJIUzI1NiJ9...",
+    "tokenType": "Bearer",
+    "expiresIn": 600,
+    "isNewUser": true
+  },
+  "timestamp": "2025-01-01T00:00:00Z"
+}
+```
+Refresh token set as `HttpOnly` cookie (same attributes as password login).
 
 **Error responses:**
 
 | Status | Condition |
 |---|---|
-| 400 | Google email claim is unverified — linking refused |
-| 401 | OAuth2 flow failed or was cancelled |
+| 400 | Invalid role (`ADMIN`), existing password account requires explicit linking, or duplicate Google identity |
+| 401 | Invalid/expired/replayed state, PKCE/ID token failure, unverified Google email, or suspended account |
 
 **Notes (OD-7 — CONFIRMED):**
-- Google client ID and secret are loaded from environment variables only — never hardcoded.
-- OAuth2-only accounts have `password_hash = null`; they cannot log in via the password endpoint.
-- The same RBAC roles and account status model applies to OAuth2 users as to password-auth users.
+- Google client ID (`GOOGLE_CLIENT_ID`), secret (`GOOGLE_CLIENT_SECRET`), and redirect URI (`GOOGLE_REDIRECT_URI`) are loaded from environment variables only.
+- OAuth2-only accounts have `password_hash = null`; they cannot log in via `/api/v1/auth/login`.
 
 ---
 

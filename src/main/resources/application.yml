@@ -50,3 +50,12 @@ app:
     from-name: Nakshatra
     verification-base-url: ${APP_VERIFICATION_BASE_URL:http://localhost:8080/api/v1/auth/verify-email}
     password-reset-base-url: ${APP_PASSWORD_RESET_BASE_URL:http://localhost:8080/api/v1/auth/reset-password}
+  oauth2:
+    google:
+      client-id: ${GOOGLE_CLIENT_ID:}
+      client-secret: ${GOOGLE_CLIENT_SECRET:}
+      redirect-uri: ${GOOGLE_REDIRECT_URI:http://localhost:8080/api/v1/auth/oauth2/google/callback}
+      authorization-uri: https://accounts.google.com/o/oauth2/v2/auth
+      token-uri: https://oauth2.googleapis.com/token
+      jwk-set-uri: https://www.googleapis.com/oauth2/v3/certs
+      transaction-ttl-seconds: 300
