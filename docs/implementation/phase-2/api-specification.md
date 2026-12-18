@@ -210,15 +210,22 @@ Base path: `/api/v1/auth`
 
 ---
 
-## GET /api/v1/auth/verify-email
+## POST /api/v1/auth/verify-email
 
 **Description:** Verify a user's email address using the token sent during registration.
 
 **Auth required:** No
 
-**Query parameter:** `token` (string, required) — the raw verification token from the email link.
+**Request body:**
+```json
+{
+  "token": "abc123xyz"
+}
+```
 
-**Example:** `GET /api/v1/auth/verify-email?token=abc123xyz`
+| Field | Type | Constraints |
+|---|---|---|
+| `token` | string | Required, non-blank raw verification token. |
 
 **Success response — 200 OK:**
 ```json

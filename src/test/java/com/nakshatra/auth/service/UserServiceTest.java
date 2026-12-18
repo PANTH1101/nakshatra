@@ -38,6 +38,7 @@ class UserServiceTest {
     private UserVerificationTokenRepository verificationTokenRepository;
     private PasswordEncoder passwordEncoder;
     private EmailService emailService;
+    private EmailVerificationService emailVerificationService;
     private JwtService jwtService;
     private RefreshTokenService refreshTokenService;
     private UserService userService;
@@ -48,13 +49,14 @@ class UserServiceTest {
         verificationTokenRepository = mock(UserVerificationTokenRepository.class);
         passwordEncoder = new BCryptPasswordEncoder(12);
         emailService = mock(EmailService.class);
+        emailVerificationService = new EmailVerificationService(
+                userRepository, verificationTokenRepository, emailService);
         jwtService = new JwtService(TEST_JWT_SECRET, 600);
         refreshTokenService = mock(RefreshTokenService.class);
         userService = new UserService(
                 userRepository,
-                verificationTokenRepository,
                 passwordEncoder,
-                emailService,
+                emailVerificationService,
                 jwtService,
                 refreshTokenService);
 
@@ -95,7 +97,7 @@ class UserServiceTest {
         ArgumentCaptor<UserVerificationToken> tokenCaptor = ArgumentCaptor.forClass(UserVerificationToken.class);
         verify(verificationTokenRepository).saveAndFlush(tokenCaptor.capture());
         UserVerificationToken savedToken = tokenCaptor.getValue();
-        assertThat(savedToken.getTokenHash()).isEqualTo(UserService.sha256Hex(rawToken));
+        assertThat(savedToken.getTokenHash()).isEqualTo(EmailVerificationService.sha256Hex(rawToken));
         assertThat(savedToken.getTokenHash()).isNotEqualTo(rawToken);
         assertThat(savedToken.getExpiresAt())
                 .isAfterOrEqualTo(before.plus(Duration.ofHours(24)))

@@ -7,19 +7,11 @@ import com.nakshatra.auth.dto.RegisterResponse;
 import com.nakshatra.auth.entity.Role;
 import com.nakshatra.auth.entity.User;
 import com.nakshatra.auth.entity.UserStatus;
-import com.nakshatra.auth.entity.UserVerificationToken;
 import com.nakshatra.auth.repository.UserRepository;
-import com.nakshatra.auth.repository.UserVerificationTokenRepository;
 import com.nakshatra.common.exception.InvalidRequestException;
 import com.nakshatra.common.exception.UnauthorizedException;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Base64;
-import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
@@ -31,40 +23,34 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Application service for user registration workflows.
+ * Application service for user registration and authentication workflows.
  */
 @Service
 public class UserService {
 
     private static final Logger log = LoggerFactory.getLogger(UserService.class);
-    private static final Duration VERIFICATION_TOKEN_TTL = Duration.ofHours(24);
     private static final Duration LOCKOUT_WINDOW = Duration.ofMinutes(15);
     private static final Duration LOCKOUT_DURATION = Duration.ofMinutes(15);
     private static final int MAX_FAILED_LOGIN_ATTEMPTS = 5;
-    private static final int TOKEN_BYTE_LENGTH = 32;
     private static final String INVALID_CREDENTIALS_MESSAGE = "Invalid email or password";
 
     private final UserRepository userRepository;
-    private final UserVerificationTokenRepository verificationTokenRepository;
     private final PasswordEncoder passwordEncoder;
-    private final EmailService emailService;
+    private final EmailVerificationService emailVerificationService;
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
     private final String dummyPasswordHash;
-    private final SecureRandom secureRandom = new SecureRandom();
 
     public UserService(
             UserRepository userRepository,
-            UserVerificationTokenRepository verificationTokenRepository,
             PasswordEncoder passwordEncoder,
-            EmailService emailService,
+            EmailVerificationService emailVerificationService,
             JwtService jwtService,
             RefreshTokenService refreshTokenService) {
         this.userRepository = Objects.requireNonNull(userRepository, "userRepository must not be null");
-        this.verificationTokenRepository = Objects.requireNonNull(
-                verificationTokenRepository, "verificationTokenRepository must not be null");
         this.passwordEncoder = Objects.requireNonNull(passwordEncoder, "passwordEncoder must not be null");
-        this.emailService = Objects.requireNonNull(emailService, "emailService must not be null");
+        this.emailVerificationService = Objects.requireNonNull(
+                emailVerificationService, "emailVerificationService must not be null");
         this.jwtService = Objects.requireNonNull(jwtService, "jwtService must not be null");
         this.refreshTokenService = Objects.requireNonNull(
                 refreshTokenService, "refreshTokenService must not be null");
@@ -100,12 +86,7 @@ public class UserService {
             throw new InvalidRequestException("An account with this email already exists");
         }
 
-        var rawToken = generateRawToken();
-        var tokenHash = sha256Hex(rawToken);
-        var expiresAt = Instant.now().plus(VERIFICATION_TOKEN_TTL);
-        verificationTokenRepository.saveAndFlush(new UserVerificationToken(savedUser, tokenHash, expiresAt));
-
-        emailService.sendVerificationEmail(savedUser.getEmail(), rawToken);
+        emailVerificationService.createAndSendVerificationToken(savedUser);
         log.info("Registered user {} with role {}", savedUser.getId(), request.role());
 
         return new RegisterResponse(savedUser.getId(), savedUser.getEmail(), request.role(), savedUser.getStatus());
@@ -177,21 +158,5 @@ public class UserService {
             }
         }
         userRepository.saveAndFlush(user);
-    }
-
-    private String generateRawToken() {
-        var bytes = new byte[TOKEN_BYTE_LENGTH];
-        secureRandom.nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-    }
-
-    static String sha256Hex(String rawToken) {
-        try {
-            var digest = MessageDigest.getInstance("SHA-256");
-            var hash = digest.digest(rawToken.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(hash);
-        } catch (NoSuchAlgorithmException exception) {
-            throw new IllegalStateException("SHA-256 algorithm is not available", exception);
-        }
     }
 }
