@@ -9,7 +9,7 @@ No business features (jobs, applications, interviews, offers) are part of this p
 ## Prerequisites
 
 - Phase 1 complete: Spring Boot application boots, Flyway `V1__initial_schema.sql` applied, `app` schema exists, global error handling and `ApiResponse<T>` envelope in place.
-- All 11 open decisions listed below must be resolved before coding begins.
+- All 11 open decisions listed below are now resolved (see status below).
 
 ## Milestone List
 
@@ -24,6 +24,7 @@ No business features (jobs, applications, interviews, offers) are part of this p
 | 2.7 | Password reset flow |
 | 2.8 | Google OAuth2 login (optional) |
 | 2.9 | Final security and integration testing |
+| 2.10 | Super-admin bootstrap and rate limiting |
 
 ## How to Use These Documents
 
@@ -36,9 +37,9 @@ No business features (jobs, applications, interviews, offers) are part of this p
 | `api-specification.md` | REST API contract for all Phase 2 endpoints |
 | `testing-checklist.md` | Testing requirements that must pass before Phase 2 is complete |
 
-## Open Decisions — MUST Resolve Before Coding Begins
+## Decisions — All Resolved
 
-All 11 decisions below are **UNRESOLVED**. Do not make implementation assumptions about any of them.
+All 11 decisions below are **DECIDED**. Do not deviate from these decisions during implementation.
 
 ---
 
@@ -46,9 +47,11 @@ All 11 decisions below are **UNRESOLVED**. Do not make implementation assumption
 
 **Question:** How long should a JWT access token remain valid before the client must use a refresh token?
 
-**Common choices:** 15 minutes, 1 hour.
+**Decision: 10 minutes.**
 
-**Status: UNRESOLVED** — not decided for Nakshatra.
+The access token expires 10 minutes after issuance. The frontend must use the refresh token to obtain a new access token before or immediately after expiry.
+
+**Status: DECIDED**
 
 ---
 
@@ -56,19 +59,23 @@ All 11 decisions below are **UNRESOLVED**. Do not make implementation assumption
 
 **Question:** How long should a refresh token remain valid before the user must log in again?
 
-**Common choices:** 7 days, 30 days.
+**Decision: 7 days.**
 
-**Status: UNRESOLVED** — not decided for Nakshatra.
+Refresh tokens expire 7 days after issuance. Users must re-authenticate after expiry.
+
+**Status: DECIDED**
 
 ---
 
 ### OD-3: Refresh-Token Rotation Policy
 
-**Question:** Should refresh tokens rotate on every use (a new token is issued and the old one is immediately revoked), or should a fixed token be reused for its entire lifetime?
+**Question:** Should refresh tokens rotate on every use?
 
-**Rotate-on-use** provides better security (token theft is detectable) at the cost of more complexity.
+**Decision: Rotate on every use, with reuse detection.**
 
-**Status: UNRESOLVED** — not decided for Nakshatra.
+Every successful refresh operation issues a new refresh token and immediately revokes the old one. If a previously rotated (already-replaced) token is presented again, the entire token family for that session is revoked and the user is forced to re-authenticate. This detects token theft.
+
+**Status: DECIDED**
 
 ---
 
@@ -76,12 +83,11 @@ All 11 decisions below are **UNRESOLVED**. Do not make implementation assumption
 
 **Question:** Where should refresh tokens be stored server-side?
 
-**Options:**
-- Database (PostgreSQL, hashed) — simple, durable, queryable.
-- Redis — fast, supports TTL, requires an additional infrastructure dependency.
-- Stateless (not stored server-side) — simplest, but cannot revoke individual tokens.
+**Decision: PostgreSQL, using the `app.refresh_tokens` table, hashed.**
 
-**Status: UNRESOLVED** — not decided for Nakshatra.
+The raw token is never stored. Only a hash is persisted. The table columns are: `id`, `user_id`, `token_hash`, `expires_at`, `revoked_at`, `created_at`, `replaced_by_token_id`. Redis is not required for this phase.
+
+**Status: DECIDED**
 
 ---
 
@@ -89,31 +95,35 @@ All 11 decisions below are **UNRESOLVED**. Do not make implementation assumption
 
 **Question:** How should the client send JWT tokens to the server?
 
-**Options:**
-- `Authorization: Bearer <token>` header — standard for SPAs and mobile clients.
-- HttpOnly cookie — protects against XSS; requires CSRF protection.
+**Decision:**
+- Access token: returned in the login response body, stored in frontend memory, sent via `Authorization: Bearer` header on each request.
+- Refresh token: stored in an `HttpOnly Secure` cookie with an appropriate `SameSite` policy. Never accessible via JavaScript. Never in `localStorage`.
 
-**Affects:** `SecurityConfig`, frontend integration, CORS configuration.
-
-**Status: UNRESOLVED** — not decided for Nakshatra.
+**Status: DECIDED**
 
 ---
 
 ### OD-6: Email Provider and SMTP Configuration
 
-**Question:** Which email service will send verification and password-reset emails, and what are the SMTP credentials?
+**Question:** Which email service will send verification and password-reset emails?
 
-**Examples:** SendGrid, AWS SES, Mailgun, self-hosted SMTP.
+**Decision: SMTP abstraction via environment variables. No provider is hardcoded.**
 
-**Status: UNRESOLVED** — no provider selected, no credentials available.
+Development environment uses Mailpit. The production provider is TBD and selected via environment variables. The application code depends only on the SMTP abstraction, not on any specific provider.
+
+**Status: DECIDED**
 
 ---
 
-### OD-7: Google OAuth2 Credentials
+### OD-7: Google OAuth2
 
-**Question:** Is Google OAuth2 login in scope for Phase 2 (Milestone 2.8), and if so, what are the OAuth2 client ID and client secret?
+**Question:** Is Google OAuth2 login in scope for Phase 2?
 
-**Status: UNRESOLVED** — feature is optional, credentials not configured.
+**Decision: Yes, implement after normal auth (registration/login/JWT/refresh) is complete (Milestone 2.8).**
+
+Google OAuth2 must link to an existing or new Nakshatra user safely. Automatic account linking based solely on an unverified email claim is not permitted. Google-authenticated users share the same internal user identity and RBAC as password-authenticated users.
+
+**Status: DECIDED**
 
 ---
 
@@ -121,14 +131,19 @@ All 11 decisions below are **UNRESOLVED**. Do not make implementation assumption
 
 **Question:** What are the exact account status states and their transition rules?
 
-**Proposed states:** `PENDING_VERIFICATION`, `ACTIVE`, `SUSPENDED`, `DEACTIVATED`.
+**Decision:**
 
-**Open sub-questions:**
-- Who can trigger each transition (system, admin, user)?
-- Is deactivation reversible?
-- What happens to active sessions on suspension or deactivation?
+States: `PENDING_VERIFICATION`, `ACTIVE`, `SUSPENDED`.
 
-**Status: UNRESOLVED** — proposed states identified, transition rules not finalized.
+Transitions:
+- Register → `PENDING_VERIFICATION`
+- Verify email → `ACTIVE`
+- Admin suspend → `SUSPENDED`
+- Admin restore → `ACTIVE` (only if email is verified)
+
+Suspended users cannot authenticate. No permanent account deletion. `DEACTIVATED` is removed from scope.
+
+**Status: DECIDED**
 
 ---
 
@@ -136,9 +151,11 @@ All 11 decisions below are **UNRESOLVED**. Do not make implementation assumption
 
 **Question:** Should a user with status `PENDING_VERIFICATION` be permitted to log in and receive a JWT?
 
-**Common answer:** No — users must verify their email before receiving access. But the specific behavior for Nakshatra is not confirmed.
+**Decision: No.**
 
-**Status: UNRESOLVED** — not confirmed for Nakshatra.
+Registration sends a verification email. Before verification is complete, no access token is issued and no authenticated API access is permitted. Users can request a verification email resend; resending invalidates or supersedes any previous active verification token. Verification links expire after a defined period.
+
+**Status: DECIDED**
 
 ---
 
@@ -146,20 +163,27 @@ All 11 decisions below are **UNRESOLVED**. Do not make implementation assumption
 
 **Question:** How is the first administrator account created when the platform is first deployed?
 
-**Options:**
-- Flyway seed migration with a known admin account (must not contain real passwords).
-- First registered user is automatically promoted to `ADMIN`.
-- Manual database insert by a human operator.
-- Dedicated bootstrap endpoint that is disabled after first use.
+**Decision: One-time bootstrap command.**
 
-**Status: UNRESOLVED** — not decided for Nakshatra.
+A bootstrap command reads the initial email and password from environment variables, BCrypt-hashes the password, and creates the first `ADMIN` account only if no admin already exists. There is no public admin registration endpoint. The provisioned admin must change their password after initial login. The bootstrap is disabled (no-op) once an admin account exists.
+
+**Status: DECIDED**
 
 ---
 
 ### OD-11: Rate Limiting and Account Lockout
 
-**Question:** Should login attempts, registration attempts, or token-refresh attempts be rate-limited? Should repeated failed login attempts lock an account?
+**Question:** Should login attempts and other sensitive operations be rate-limited?
 
-**Considerations:** Thresholds (e.g. 5 failed attempts), lockout duration, implementation approach (in-process counter vs. Redis vs. Spring Security's built-in support).
+**Decision: Yes, using Bucket4j (in-memory) for the initial single-instance deployment.**
 
-**Status: UNRESOLVED** — not decided for Nakshatra.
+Policy:
+- Login: 5 failed attempts per account per 15 minutes → 15-minute temporary lockout.
+- Password reset, email verification resend, registration: rate-limited per account and per IP.
+- Token refresh: rate-limited per session and per IP.
+- Failed-attempt counters reset on successful authentication.
+- No permanent lockouts.
+- Generic authentication failure messages at all times. Never reveal whether an email exists.
+- Migrate to distributed rate limiting if multi-instance deployment is adopted.
+
+**Status: DECIDED**

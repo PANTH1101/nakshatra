@@ -23,7 +23,7 @@ src/main/java/com/nakshatra/auth/
 │   └── PasswordResetToken.java
 ├── enums/
 │   ├── Role.java           (APPLICANT, RECRUITER, ADMIN)
-│   └── UserStatus.java     (PENDING_VERIFICATION, ACTIVE, SUSPENDED, DEACTIVATED — confirm with OD-8)
+│   └── UserStatus.java     (PENDING_VERIFICATION, ACTIVE, SUSPENDED)
 └── repository/
     ├── UserRepository.java
     ├── RefreshTokenRepository.java
@@ -31,9 +31,24 @@ src/main/java/com/nakshatra/auth/
     └── PasswordResetTokenRepository.java
 ```
 
+### Schema Notes (from resolved decisions)
+
+**`app.refresh_tokens` columns (OD-4, OD-3 — DECIDED):**
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `bigserial` | Primary key |
+| `user_id` | `bigint` | FK to `app.users`, `ON DELETE CASCADE` |
+| `token_hash` | `varchar(255)` | Hashed token only; raw token never stored |
+| `expires_at` | `timestamptz` | 7-day expiry from issuance (OD-2) |
+| `revoked_at` | `timestamptz NULL` | `NULL` = active; set on revocation |
+| `created_at` | `timestamptz` | Defaults to `now()` |
+| `replaced_by_token_id` | `bigint NULL` | Self-referencing FK; records the successor token to support rotation chain and reuse detection (OD-3) |
+
+**`app.users` status values (OD-8 — DECIDED):** `PENDING_VERIFICATION`, `ACTIVE`, `SUSPENDED`. Do not add `DEACTIVATED`.
+
 ### Dependencies
 - Phase 1 complete; `app` schema exists.
-- OD-4 (refresh token storage), OD-8 (account status states) resolved before writing migration SQL.
+- OD-3, OD-4, OD-8 resolved (all DECIDED — see README.md).
 
 ### Acceptance Criteria
 - `V2__auth_schema.sql` applies cleanly via Flyway.
@@ -92,7 +107,12 @@ src/main/java/com/nakshatra/auth/
 ## Milestone 2.3 — Login and JWT
 
 ### Scope
-Implement login: verify credentials, issue a JWT access token (and optionally a refresh token placeholder). Define the JWT signing key configuration.
+Implement login: verify credentials, issue a JWT access token. Define the JWT signing key configuration.
+
+**Resolved decisions that govern this milestone:**
+- **OD-1 (DECIDED):** Access token lifetime is **10 minutes**.
+- **OD-5 (DECIDED):** Access token returned in the response body; client sends it via `Authorization: Bearer` header. Refresh token transport is handled in Milestone 2.5.
+- **OD-9 (DECIDED):** Only `ACTIVE` users may log in. `PENDING_VERIFICATION` and `SUSPENDED` users are rejected.
 
 ### Expected Files / Packages
 
@@ -108,26 +128,25 @@ src/main/java/com/nakshatra/auth/
     └── LoginResponse.java            (accessToken, tokenType, expiresIn)
 
 src/main/resources/
-└── application.yml                   (add jwt.secret and jwt.expiration placeholders)
+└── application.yml                   (add jwt.secret and jwt.expiration — 10 minutes)
 ```
 
 ### Dependencies
 - Milestone 2.2 complete (User entity with BCrypt hash exists).
 - JWT library selected and added to `pom.xml` (not yet decided — resolve before this milestone; common choice: `io.jsonwebtoken:jjwt`).
-- OD-1 (access-token lifetime) resolved.
-- OD-5 (JWT transport) resolved — affects `LoginResponse` shape and cookie vs. header logic.
 
 ### Acceptance Criteria
-- `POST /api/v1/auth/login` with valid credentials returns `200 OK` with a JWT.
-- Invalid credentials return `401 Unauthorized`.
+- `POST /api/v1/auth/login` with valid credentials returns `200 OK` with a JWT access token (`expiresIn: 600` seconds).
+- Invalid credentials return `401 Unauthorized` with a generic message (never reveals whether the email exists).
+- `PENDING_VERIFICATION` and `SUSPENDED` users are rejected at login.
 - JWT contains `sub` (userId or email), `role`, and `exp` claims.
 - JWT signing key is loaded from an environment variable — never hardcoded.
 - `JwtService.validateToken()` correctly rejects expired and tampered tokens.
 
 ### Testing Requirements
-- Unit test: `JwtService` — token generation, validation, expiry, tampering detection.
-- Unit test: `UserService.login()` — correct credentials, wrong password, non-existent user.
-- Integration test: `POST /api/v1/auth/login` — success, wrong password, unknown email.
+- Unit test: `JwtService` — token generation, validation, expiry (10-min), tampering detection.
+- Unit test: `UserService.login()` — correct credentials, wrong password, non-existent user, unverified user, suspended user.
+- Integration test: `POST /api/v1/auth/login` — success, wrong password, unknown email, unverified user.
 
 ### Explicit Exclusions
 - No Spring Security filter yet.
@@ -164,14 +183,20 @@ src/main/java/com/nakshatra/auth/
 - Test that public endpoints remain accessible without a token.
 
 ### Explicit Exclusions
-- No CSRF configuration decisions yet (depends on OD-5 / HttpOnly cookie choice).
+- CSRF configuration for the refresh cookie (HttpOnly cookie) is handled in Milestone 2.5 when the refresh cookie is introduced.
 
 ---
 
 ## Milestone 2.5 — Refresh-Token Management
 
 ### Scope
-Implement full refresh-token lifecycle: issuance at login, rotation (or reuse — per OD-3), revocation at logout, and the refresh endpoint.
+Implement full refresh-token lifecycle: issuance at login, rotation on use, reuse detection, revocation at logout, and the refresh endpoint.
+
+**Resolved decisions that govern this milestone:**
+- **OD-2 (DECIDED):** Refresh-token lifetime is **7 days**.
+- **OD-3 (DECIDED):** Rotate on every use. Record `replaced_by_token_id` on the consumed token. If a replaced token is presented again (reuse detection), revoke the entire token family and require re-authentication.
+- **OD-4 (DECIDED):** Store hashed token in `app.refresh_tokens`. Never store the raw token.
+- **OD-5 (DECIDED):** Deliver refresh token via `HttpOnly Secure` cookie with appropriate `SameSite` policy. Never in `localStorage`. The refresh endpoint must be protected against CSRF.
 
 ### Expected Files / Packages
 
@@ -180,27 +205,28 @@ src/main/java/com/nakshatra/auth/
 ├── controller/
 │   └── AuthController.java           (add POST /api/v1/auth/refresh, POST /api/v1/auth/logout)
 ├── service/
-│   └── RefreshTokenService.java      (issue, rotate, revoke, validate)
+│   └── RefreshTokenService.java      (issue, rotate, revoke, validate, revokeFamily)
 └── dto/
-    ├── RefreshRequest.java           (refreshToken)
-    └── RefreshResponse.java          (accessToken, refreshToken)
+    ├── RefreshResponse.java          (accessToken, tokenType, expiresIn)
 ```
+
+No request DTO for refresh — the token is read from the `HttpOnly` cookie.
 
 ### Dependencies
 - Milestone 2.4 complete (Spring Security in place).
-- OD-2 (refresh-token lifetime), OD-3 (rotation policy), OD-4 (storage) resolved.
-- If OD-4 → database: Milestone 2.1 `refresh_tokens` table exists.
+- Milestone 2.1 `refresh_tokens` table with `replaced_by_token_id` and `revoked_at` columns exists.
 
 ### Acceptance Criteria
-- `POST /api/v1/auth/refresh` with a valid refresh token returns a new access token.
-- If rotation is enabled, the old refresh token is revoked and a new one is issued.
-- A revoked or expired refresh token returns `401 Unauthorized`.
-- `POST /api/v1/auth/logout` revokes the provided refresh token.
-- Login issues both an access token and a refresh token.
+- Login issues a refresh token delivered via `HttpOnly Secure` cookie (7-day expiry).
+- `POST /api/v1/auth/refresh` with a valid refresh cookie returns a new access token (10-min) and sets a new refresh cookie.
+- The old refresh token's `revoked_at` is set and `replaced_by_token_id` points to the new token.
+- Presenting an already-replaced refresh token triggers revocation of the entire token family and returns `401 Unauthorized`.
+- An expired or revoked refresh token returns `401 Unauthorized`.
+- `POST /api/v1/auth/logout` sets `revoked_at` on the current refresh token and clears the cookie.
 
 ### Testing Requirements
-- Unit test: `RefreshTokenService` — issue, rotate, revoke, expired token rejection, reuse-after-revoke.
-- Integration test: full login → refresh → logout flow.
+- Unit test: `RefreshTokenService` — issue, rotate (verify `replaced_by_token_id` set), revoke, expired token rejection, reuse-after-rotation triggers family revocation.
+- Integration test: full login → refresh → logout flow; reuse detection flow.
 
 ### Explicit Exclusions
 - Multi-device logout (revoke all tokens) deferred to Phase 12 admin panel unless decided otherwise.
@@ -210,7 +236,11 @@ src/main/java/com/nakshatra/auth/
 ## Milestone 2.6 — Email Verification
 
 ### Scope
-Implement the email verification flow: generate and store a verification token at registration, verify endpoint, resend endpoint. Requires a working email provider (OD-6).
+Implement the email verification flow: generate and store a verification token at registration, verify endpoint, resend endpoint. Requires a working email provider.
+
+**Resolved decisions that govern this milestone:**
+- **OD-6 (DECIDED):** Use SMTP abstraction via environment variables. Dev: Mailpit. No hardcoded provider.
+- **OD-9 (DECIDED):** Verification is mandatory before login is permitted. Resending invalidates any prior unused token.
 
 ### Expected Files / Packages
 
@@ -220,7 +250,7 @@ src/main/java/com/nakshatra/auth/
 │   └── AuthController.java           (add GET /api/v1/auth/verify-email, POST /api/v1/auth/resend-verification)
 ├── service/
 │   ├── EmailVerificationService.java (createToken, verifyToken, resendToken)
-│   └── EmailService.java             (sendVerificationEmail — wraps email provider)
+│   └── EmailService.java             (sendVerificationEmail — SMTP abstraction)
 └── dto/
     └── ResendVerificationRequest.java (email)
 ```
@@ -228,20 +258,20 @@ src/main/java/com/nakshatra/auth/
 ### Dependencies
 - Milestone 2.2 complete (user registration creates a `PENDING_VERIFICATION` user).
 - Milestone 2.1 `email_verification_tokens` table exists.
-- OD-6 (email provider) resolved and credentials available as environment variables.
-- OD-9 (can unverified users log in) resolved — affects Milestone 2.3 login logic retroactively.
+- SMTP environment variables configured.
 
 ### Acceptance Criteria
-- Registration triggers creation of a verification token and sends a verification email.
+- Registration triggers creation of a verification token and sends a verification email via the SMTP abstraction.
 - `GET /api/v1/auth/verify-email?token={token}` with a valid, unused, unexpired token sets the user status to `ACTIVE`.
 - An expired or already-used token returns `400 Bad Request`.
-- `POST /api/v1/auth/resend-verification` sends a new token (invalidating any existing unused token).
+- `POST /api/v1/auth/resend-verification` invalidates any existing unused token for that user, creates a new one, and sends the email.
+- Login of an unverified user is rejected (links back to Milestone 2.3 logic).
 - Email content contains the verification link; no credentials are logged.
 
 ### Testing Requirements
-- Unit test: `EmailVerificationService` — token creation, valid verify, expired token, reuse, resend.
+- Unit test: `EmailVerificationService` — token creation, valid verify, expired token, reuse, resend (prior token invalidated).
 - Integration test: register → verify flow; resend flow.
-- Email sending must be mockable in tests (do not make real SMTP calls in the test suite).
+- Email sending must be mockable in tests (no real SMTP calls in the test suite).
 
 ### Explicit Exclusions
 - No HTML email templates required in Phase 2 (plain text acceptable unless decided otherwise).
@@ -271,14 +301,14 @@ src/main/java/com/nakshatra/auth/
 - Milestone 2.1 `password_reset_tokens` table exists.
 
 ### Acceptance Criteria
-- `POST /api/v1/auth/forgot-password` always returns `200 OK` regardless of whether the email exists (prevents user enumeration).
+- `POST /api/v1/auth/forgot-password` always returns `200 OK` regardless of whether the email exists (prevents user enumeration, per OD-11).
 - When the email exists, a password-reset token is created, any existing unused token for that user is invalidated, and the reset email is sent.
 - `POST /api/v1/auth/reset-password` with a valid token and valid new password updates the BCrypt hash and marks the token used.
 - Expired or already-used tokens return `400 Bad Request`.
-- After a successful reset, existing refresh tokens for that user should be revoked (prevents access with stolen session after password change — confirm this rule before implementing).
+- After a successful reset, all existing refresh tokens for that user are revoked.
 
 ### Testing Requirements
-- Unit test: `PasswordResetService` — create token, valid reset, expired token, reuse, non-existent email.
+- Unit test: `PasswordResetService` — create token, valid reset, expired token, reuse, non-existent email (always 200).
 - Integration test: forgot-password → reset-password flow.
 
 ### Explicit Exclusions
@@ -289,7 +319,10 @@ src/main/java/com/nakshatra/auth/
 ## Milestone 2.8 — Google OAuth2 Login (Optional)
 
 ### Scope
-Add Google OAuth2 as an alternative login method. This milestone is **optional** and depends on OD-7 being resolved with OAuth2 in scope.
+Add Google OAuth2 as an alternative login method.
+
+**Resolved decisions that govern this milestone:**
+- **OD-7 (DECIDED):** Implement after Milestones 2.1–2.5 are complete. Safe account linking required. No automatic linking on unverified email claim alone. Same internal user identity and RBAC as password auth.
 
 ### Expected Files / Packages
 
@@ -306,18 +339,19 @@ src/main/java/com/nakshatra/auth/
 `pom.xml`: add `spring-boot-starter-oauth2-client`.
 
 ### Dependencies
-- Milestone 2.4 complete (Spring Security configured).
-- OD-7 resolved: OAuth2 in scope and Google client credentials available.
+- Milestones 2.1–2.5 complete (normal auth, JWT, and refresh token management all working).
+- Google OAuth2 client credentials available as environment variables.
 
 ### Acceptance Criteria
 - `GET /api/v1/auth/oauth2/google` initiates the Google OAuth2 flow.
-- On successful Google authentication, a Nakshatra JWT is issued.
-- If a user with the same email already exists (password-based account), the accounts are linked (or an error is returned — link policy is an open decision).
+- On successful Google authentication, a Nakshatra JWT (10-min access + 7-day refresh cookie) is issued.
+- If a user with the same email already exists (password-based account), the accounts are linked only after verifying that the Google-provided email claim is confirmed as verified by Google.
+- Automatic account linking on an unverified email claim alone is not permitted.
 - OAuth2-only users have `password_hash = null` in the database.
-- Google client ID and secret are loaded from environment variables.
+- Google client ID and secret are loaded from environment variables only.
 
 ### Testing Requirements
-- Unit test: `OAuth2UserService` — new user creation, existing user lookup, account linking.
+- Unit test: `OAuth2UserService` — new user creation, existing user lookup, safe account linking, unverified email rejection.
 - Integration test: mock OAuth2 provider flow.
 
 ### Explicit Exclusions
@@ -330,6 +364,11 @@ src/main/java/com/nakshatra/auth/
 ### Scope
 End-to-end auth flow testing, security audit, and performance baseline. No new features.
 
+**Includes (OD-11 — DECIDED):**
+- Bucket4j rate limiting verification: login lockout after 5 failed attempts, lockout released after 15 minutes.
+- Verify generic error messages throughout — no email existence disclosure.
+- Verify super-admin bootstrap: account created when invoked with no existing admin; no-op when admin already exists.
+
 ### Expected Files / Packages
 
 ```
@@ -339,10 +378,15 @@ src/test/java/com/nakshatra/auth/
 
 ### Dependencies
 - Milestones 2.1–2.7 complete (and 2.8 if in scope).
+- Milestone 2.10 (bootstrap and rate limiting) complete.
 
 ### Acceptance Criteria
-- Full registration → email verification → login → token refresh → logout flow passes.
+- Full registration → email verification → login → token refresh (rotation, reuse detection) → logout flow passes.
 - Full registration → forgot-password → reset-password flow passes.
+- Login of unverified user is rejected.
+- Login of suspended user is rejected.
+- Reuse of a rotated refresh token revokes the token family.
+- Rate limiting triggers correctly after 5 failed login attempts.
 - All security tests from `testing-checklist.md` pass.
 - No secrets or credentials appear in logs during test execution.
 - Application starts and responds to health check within an acceptable time.
@@ -352,3 +396,52 @@ src/test/java/com/nakshatra/auth/
 
 ### Explicit Exclusions
 - No new features. Bug fixes only.
+
+---
+
+## Milestone 2.10 — Super-Admin Bootstrap and Rate Limiting
+
+### Scope
+Implement the super-admin bootstrap command and Bucket4j rate limiting across all sensitive endpoints.
+
+**Resolved decisions that govern this milestone:**
+- **OD-10 (DECIDED):** One-time bootstrap command reads initial email and password from environment variables, BCrypt-hashes the password, creates the first `ADMIN` account only if no admin exists, and is a no-op after first use. No public admin registration endpoint. Requires password change after provisioning.
+- **OD-11 (DECIDED):** Use Bucket4j (in-memory) for the initial single-instance deployment. Apply rate limits per account and per IP as described in scope.md.
+
+### Expected Files / Packages
+
+```
+src/main/java/com/nakshatra/auth/
+├── bootstrap/
+│   └── AdminBootstrapRunner.java     (ApplicationRunner; creates first ADMIN if none exists; reads email+password from env vars; no-op after first use)
+└── ratelimit/
+    ├── RateLimitService.java         (Bucket4j bucket management per key)
+    └── RateLimitFilter.java          (or interceptor; applies limits to login, register, reset, resend, refresh endpoints)
+```
+
+`pom.xml`: add `com.bucket4j:bucket4j-core`.
+
+### Dependencies
+- Milestone 2.3 complete (login endpoint and BCrypt in place).
+- Milestone 2.6 complete (email verification resend endpoint in place).
+- Milestone 2.7 complete (password reset endpoint in place).
+
+### Acceptance Criteria
+- Running the application for the first time (no admin exists): bootstrap creates the `ADMIN` account with BCrypt-hashed password from env vars.
+- Running with an admin already present: bootstrap is a no-op (no duplicate admin created, no error thrown).
+- Provisioned admin can log in and accesses admin-scoped endpoints.
+- Login returns `429 Too Many Requests` (or appropriate lockout response) after 5 consecutive failed attempts within 15 minutes for the same account.
+- Lockout is lifted after 15 minutes; successful authentication resets the counter.
+- Password reset, email verification resend, and registration endpoints enforce their respective rate limits.
+- Token refresh endpoint enforces its rate limit per session and per IP.
+- Generic failure messages throughout — never reveal email existence.
+- No permanent lockouts.
+
+### Testing Requirements
+- Unit test: `RateLimitService` — bucket creation, consumption, exhaustion, refill.
+- Integration test: 5 failed logins → lockout; 6th attempt returns lockout response; successful login after lockout period resets counter.
+- Integration test: `AdminBootstrapRunner` — first run creates admin; second run is no-op.
+
+### Explicit Exclusions
+- No distributed rate limiting (Redis-backed Bucket4j) in this milestone. Add if multi-instance deployment is adopted.
+- No public admin registration endpoint at any time.
