@@ -1,6 +1,24 @@
+# Environment files — never commit real credentials
 .env
-*.log
+.env.*
+!.env.example
+.env.save
+
+# Build output
 target/
+
+# Logs
+*.log
+
+# macOS
+.DS_Store
+
+# IDE personal settings
 .idea/
 .vscode/
-.DS_Store
+*.iml
+*.iws
+*.ipr
+
+# Agent task artifacts (workflow diagnostic reports, internal tooling)
+.agents/tasks/
