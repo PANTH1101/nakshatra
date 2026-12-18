@@ -12,3 +12,7 @@ spring:
 logging:
   level:
     root: WARN
+app:
+  jwt:
+    secret: dGVzdC1qd3Qtc2VjcmV0LWtleS1mb3ItbmFrc2hhdHJhLWludGVncmF0aW9uLXRlc3RzLTI1Ng==
+    expiration-seconds: 600

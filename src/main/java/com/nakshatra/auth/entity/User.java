@@ -49,6 +49,9 @@ public class User {
     @Column(name = "failed_login_attempts", nullable = false)
     private int failedLoginAttempts;
 
+    @Column(name = "failed_login_window_started_at")
+    private Instant failedLoginWindowStartedAt;
+
     @Column(name = "locked_until")
     private Instant lockedUntil;
 
@@ -131,6 +134,14 @@ public class User {
 
     public void setFailedLoginAttempts(int failedLoginAttempts) {
         this.failedLoginAttempts = failedLoginAttempts;
+    }
+
+    public Instant getFailedLoginWindowStartedAt() {
+        return failedLoginWindowStartedAt;
+    }
+
+    public void setFailedLoginWindowStartedAt(Instant failedLoginWindowStartedAt) {
+        this.failedLoginWindowStartedAt = failedLoginWindowStartedAt;
     }
 
     public Instant getLockedUntil() {

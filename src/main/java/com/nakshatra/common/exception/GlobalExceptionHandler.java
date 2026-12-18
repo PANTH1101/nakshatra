@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -23,6 +24,10 @@ public class GlobalExceptionHandler {
     ResponseEntity<ApiResponse<Void>> notFound(ResourceNotFoundException exception) { return response(HttpStatus.NOT_FOUND, exception.getMessage(), List.of()); }
     @ExceptionHandler(InvalidRequestException.class)
     ResponseEntity<ApiResponse<Void>> invalidRequest(InvalidRequestException exception) { return response(HttpStatus.BAD_REQUEST, exception.getMessage(), List.of()); }
+    @ExceptionHandler(UnauthorizedException.class)
+    ResponseEntity<ApiResponse<Void>> unauthorized(UnauthorizedException exception) { return response(HttpStatus.UNAUTHORIZED, exception.getMessage(), List.of()); }
+    @ExceptionHandler(AccessDeniedException.class)
+    ResponseEntity<ApiResponse<Void>> accessDenied(AccessDeniedException exception) { return response(HttpStatus.FORBIDDEN, "Access denied", List.of()); }
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<ApiResponse<Void>> validation(MethodArgumentNotValidException exception) {
         var errors = exception.getBindingResult().getFieldErrors().stream().map(this::toApiError).toList();
