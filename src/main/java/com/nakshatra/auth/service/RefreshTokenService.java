@@ -5,15 +5,10 @@ import com.nakshatra.auth.entity.RefreshToken;
 import com.nakshatra.auth.entity.User;
 import com.nakshatra.auth.entity.UserStatus;
 import com.nakshatra.auth.repository.RefreshTokenRepository;
+import com.nakshatra.auth.repository.UserRepository;
 import com.nakshatra.common.exception.UnauthorizedException;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Base64;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -31,20 +26,21 @@ import org.springframework.transaction.annotation.Transactional;
 public class RefreshTokenService {
 
     private static final Logger log = LoggerFactory.getLogger(RefreshTokenService.class);
-    private static final int TOKEN_BYTE_LENGTH = 32;
     private static final String INVALID_REFRESH_TOKEN_MESSAGE = "Invalid or expired refresh token";
 
     private final RefreshTokenRepository refreshTokenRepository;
+    private final UserRepository userRepository;
     private final JwtService jwtService;
     private final Duration refreshTokenTtl;
-    private final SecureRandom secureRandom = new SecureRandom();
 
     public RefreshTokenService(
             RefreshTokenRepository refreshTokenRepository,
+            UserRepository userRepository,
             JwtService jwtService,
             @Value("${app.refresh-token.expiration-days:7}") long expirationDays) {
         this.refreshTokenRepository = Objects.requireNonNull(
                 refreshTokenRepository, "refreshTokenRepository must not be null");
+        this.userRepository = Objects.requireNonNull(userRepository, "userRepository must not be null");
         this.jwtService = Objects.requireNonNull(jwtService, "jwtService must not be null");
         if (expirationDays <= 0) {
             throw new IllegalStateException("app.refresh-token.expiration-days must be positive");
@@ -78,7 +74,14 @@ public class RefreshTokenService {
         }
 
         var tokenHash = sha256Hex(rawToken);
-        var existing = refreshTokenRepository.findByTokenHashForUpdate(tokenHash)
+        var userId = refreshTokenRepository.findUserIdByTokenHash(tokenHash)
+                .orElseThrow(() -> new UnauthorizedException(INVALID_REFRESH_TOKEN_MESSAGE));
+
+        // Lock app.users first (consistent with PasswordResetService) to prevent deadlocks
+        // and serialize refresh rotation against password-reset session revocation.
+        User user = userRepository.findByIdForUpdate(userId)
+                .orElseThrow(() -> new UnauthorizedException(INVALID_REFRESH_TOKEN_MESSAGE));
+        var existing = refreshTokenRepository.findByTokenHash(tokenHash)
                 .orElseThrow(() -> new UnauthorizedException(INVALID_REFRESH_TOKEN_MESSAGE));
 
         var now = Instant.now();
@@ -96,7 +99,6 @@ public class RefreshTokenService {
             throw new UnauthorizedException(INVALID_REFRESH_TOKEN_MESSAGE);
         }
 
-        User user = existing.getUser();
         if (user.getStatus() != UserStatus.ACTIVE || user.getEmailVerifiedAt() == null) {
             revokeFamily(existing.getFamilyId(), now);
             throw new UnauthorizedException(INVALID_REFRESH_TOKEN_MESSAGE);
@@ -122,11 +124,14 @@ public class RefreshTokenService {
             return;
         }
         var tokenHash = sha256Hex(rawToken);
-        refreshTokenRepository.findByTokenHashForUpdate(tokenHash).ifPresent(token -> {
-            if (token.getRevokedAt() == null) {
-                token.setRevokedAt(Instant.now());
-                refreshTokenRepository.saveAndFlush(token);
-            }
+        refreshTokenRepository.findUserIdByTokenHash(tokenHash).ifPresent(userId -> {
+            userRepository.findByIdForUpdate(userId);
+            refreshTokenRepository.findByTokenHash(tokenHash).ifPresent(token -> {
+                if (token.getRevokedAt() == null) {
+                    token.setRevokedAt(Instant.now());
+                    refreshTokenRepository.saveAndFlush(token);
+                }
+            });
         });
     }
 
@@ -141,18 +146,10 @@ public class RefreshTokenService {
     }
 
     private String generateRawToken() {
-        var bytes = new byte[TOKEN_BYTE_LENGTH];
-        secureRandom.nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        return TokenCodec.generateRawToken();
     }
 
     static String sha256Hex(String rawToken) {
-        try {
-            var digest = MessageDigest.getInstance("SHA-256");
-            var hash = digest.digest(rawToken.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(hash);
-        } catch (NoSuchAlgorithmException exception) {
-            throw new IllegalStateException("SHA-256 algorithm is not available", exception);
-        }
+        return TokenCodec.sha256Hex(rawToken);
     }
 }

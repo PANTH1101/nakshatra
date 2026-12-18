@@ -6,14 +6,8 @@ import com.nakshatra.auth.entity.UserVerificationToken;
 import com.nakshatra.auth.repository.UserRepository;
 import com.nakshatra.auth.repository.UserVerificationTokenRepository;
 import com.nakshatra.common.exception.InvalidRequestException;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Base64;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -30,13 +24,11 @@ public class EmailVerificationService {
 
     private static final Logger log = LoggerFactory.getLogger(EmailVerificationService.class);
     private static final Duration VERIFICATION_TOKEN_TTL = Duration.ofHours(24);
-    private static final int TOKEN_BYTE_LENGTH = 32;
     private static final String INVALID_TOKEN_MESSAGE = "Invalid or expired verification token";
 
     private final UserRepository userRepository;
     private final UserVerificationTokenRepository verificationTokenRepository;
     private final EmailService emailService;
-    private final SecureRandom secureRandom = new SecureRandom();
 
     public EmailVerificationService(
             UserRepository userRepository,
@@ -137,18 +129,10 @@ public class EmailVerificationService {
     }
 
     private String generateRawToken() {
-        var bytes = new byte[TOKEN_BYTE_LENGTH];
-        secureRandom.nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        return TokenCodec.generateRawToken();
     }
 
     static String sha256Hex(String rawToken) {
-        try {
-            var digest = MessageDigest.getInstance("SHA-256");
-            var hash = digest.digest(rawToken.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(hash);
-        } catch (NoSuchAlgorithmException exception) {
-            throw new IllegalStateException("SHA-256 algorithm is not available", exception);
-        }
+        return TokenCodec.sha256Hex(rawToken);
     }
 }

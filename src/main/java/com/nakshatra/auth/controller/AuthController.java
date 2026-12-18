@@ -1,12 +1,15 @@
 package com.nakshatra.auth.controller;
 
+import com.nakshatra.auth.dto.ForgotPasswordRequest;
 import com.nakshatra.auth.dto.LoginRequest;
 import com.nakshatra.auth.dto.LoginResponse;
 import com.nakshatra.auth.dto.RegisterRequest;
 import com.nakshatra.auth.dto.RegisterResponse;
 import com.nakshatra.auth.dto.ResendVerificationRequest;
+import com.nakshatra.auth.dto.ResetPasswordRequest;
 import com.nakshatra.auth.dto.VerifyEmailRequest;
 import com.nakshatra.auth.service.EmailVerificationService;
+import com.nakshatra.auth.service.PasswordResetService;
 import com.nakshatra.auth.service.RefreshCookieService;
 import com.nakshatra.auth.service.RefreshTokenService;
 import com.nakshatra.auth.service.UserService;
@@ -35,17 +38,21 @@ public class AuthController {
 
     private final UserService userService;
     private final EmailVerificationService emailVerificationService;
+    private final PasswordResetService passwordResetService;
     private final RefreshTokenService refreshTokenService;
     private final RefreshCookieService refreshCookieService;
 
     public AuthController(
             UserService userService,
             EmailVerificationService emailVerificationService,
+            PasswordResetService passwordResetService,
             RefreshTokenService refreshTokenService,
             RefreshCookieService refreshCookieService) {
         this.userService = Objects.requireNonNull(userService, "userService must not be null");
         this.emailVerificationService = Objects.requireNonNull(
                 emailVerificationService, "emailVerificationService must not be null");
+        this.passwordResetService = Objects.requireNonNull(
+                passwordResetService, "passwordResetService must not be null");
         this.refreshTokenService = Objects.requireNonNull(
                 refreshTokenService, "refreshTokenService must not be null");
         this.refreshCookieService = Objects.requireNonNull(
@@ -112,6 +119,32 @@ public class AuthController {
         emailVerificationService.resendVerification(request.email());
         return ResponseEntity.ok(ApiResponse.success(
                 "If this email is registered and not yet verified, a new verification email has been sent.",
+                null));
+    }
+
+    @PostMapping("/forgot-password")
+    @Operation(summary = "Request password reset", description = "Sends a 30-minute password-reset link if the email belongs to an active, verified account.")
+    @ApiResponses({
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Generic confirmation returned regardless of account existence or status"),
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Missing or invalid email format")
+    })
+    public ResponseEntity<ApiResponse<Void>> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        passwordResetService.requestPasswordReset(request.email());
+        return ResponseEntity.ok(ApiResponse.success(
+                "If this email is registered, a password-reset link has been sent.",
+                null));
+    }
+
+    @PostMapping("/reset-password")
+    @Operation(summary = "Reset password", description = "Validates the one-time reset token, updates the password, invalidates active reset tokens, and revokes all active refresh tokens.")
+    @ApiResponses({
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Password reset successfully"),
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Invalid/expired reset token or invalid new password")
+    })
+    public ResponseEntity<ApiResponse<Void>> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        passwordResetService.resetPassword(request.token(), request.newPassword());
+        return ResponseEntity.ok(ApiResponse.success(
+                "Password reset successfully. Please log in with your new password.",
                 null));
     }
 }

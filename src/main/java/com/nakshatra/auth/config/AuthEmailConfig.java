@@ -21,10 +21,12 @@ public class AuthEmailConfig {
             ObjectProvider<JavaMailSender> mailSenderProvider,
             @Value("${app.mail.from:no-reply@nakshatra.local}") String fromAddress,
             @Value("${app.mail.from-name:Nakshatra}") String fromName,
-            @Value("${app.mail.verification-base-url:http://localhost:8080/api/v1/auth/verify-email}") String verificationBaseUrl) {
+            @Value("${app.mail.verification-base-url:http://localhost:8080/api/v1/auth/verify-email}") String verificationBaseUrl,
+            @Value("${app.mail.password-reset-base-url:http://localhost:8080/api/v1/auth/reset-password}") String passwordResetBaseUrl) {
         JavaMailSender mailSender = mailSenderProvider.getIfAvailable();
         if (mailSender != null) {
-            return new SmtpEmailService(mailSender, fromAddress, fromName, verificationBaseUrl);
+            return new SmtpEmailService(
+                    mailSender, fromAddress, fromName, verificationBaseUrl, passwordResetBaseUrl);
         }
         return new LoggingEmailService();
     }

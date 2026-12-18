@@ -14,4 +14,9 @@ public class LoggingEmailService implements EmailService {
     public void sendVerificationEmail(String toEmail, String rawVerificationToken) {
         log.info("SMTP is not configured; skipping verification email dispatch");
     }
+
+    @Override
+    public void sendPasswordResetEmail(String toEmail, String rawResetToken) {
+        log.info("SMTP is not configured; skipping password-reset email dispatch");
+    }
 }

@@ -12,6 +12,7 @@ import com.nakshatra.auth.entity.Role;
 import com.nakshatra.auth.entity.User;
 import com.nakshatra.auth.entity.UserStatus;
 import com.nakshatra.auth.repository.RefreshTokenRepository;
+import com.nakshatra.auth.repository.UserRepository;
 import com.nakshatra.common.exception.UnauthorizedException;
 import java.time.Duration;
 import java.time.Instant;
@@ -29,14 +30,16 @@ class RefreshTokenServiceTest {
             "dGVzdC1qd3Qtc2VjcmV0LWtleS1mb3ItbmFrc2hhdHJhLWludGVncmF0aW9uLXRlc3RzLTI1Ng==";
 
     private RefreshTokenRepository refreshTokenRepository;
+    private UserRepository userRepository;
     private JwtService jwtService;
     private RefreshTokenService refreshTokenService;
 
     @BeforeEach
     void setUp() {
         refreshTokenRepository = mock(RefreshTokenRepository.class);
+        userRepository = mock(UserRepository.class);
         jwtService = new JwtService(TEST_JWT_SECRET, 600);
-        refreshTokenService = new RefreshTokenService(refreshTokenRepository, jwtService, 7);
+        refreshTokenService = new RefreshTokenService(refreshTokenRepository, userRepository, jwtService, 7);
 
         when(refreshTokenRepository.saveAndFlush(any(RefreshToken.class))).thenAnswer(invocation -> {
             RefreshToken token = invocation.getArgument(0);
@@ -77,7 +80,11 @@ class RefreshTokenServiceTest {
                 user, RefreshTokenService.sha256Hex(rawToken), familyId, Instant.now().plus(Duration.ofDays(7)));
         ReflectionTestUtils.setField(existing, "id", UUID.randomUUID());
 
-        when(refreshTokenRepository.findByTokenHashForUpdate(existing.getTokenHash()))
+        when(refreshTokenRepository.findUserIdByTokenHash(existing.getTokenHash()))
+                .thenReturn(Optional.of(user.getId()));
+        when(userRepository.findByIdForUpdate(user.getId()))
+                .thenReturn(Optional.of(user));
+        when(refreshTokenRepository.findByTokenHash(existing.getTokenHash()))
                 .thenReturn(Optional.of(existing));
 
         RefreshTokenService.RotationResult result = refreshTokenService.rotate(rawToken);
@@ -102,7 +109,11 @@ class RefreshTokenServiceTest {
                 user, "successor-hash", familyId, Instant.now().plus(Duration.ofDays(7)));
         reused.setReplacedBy(successor);
 
-        when(refreshTokenRepository.findByTokenHashForUpdate(reused.getTokenHash()))
+        when(refreshTokenRepository.findUserIdByTokenHash(reused.getTokenHash()))
+                .thenReturn(Optional.of(user.getId()));
+        when(userRepository.findByIdForUpdate(user.getId()))
+                .thenReturn(Optional.of(user));
+        when(refreshTokenRepository.findByTokenHash(reused.getTokenHash()))
                 .thenReturn(Optional.of(reused));
         when(refreshTokenRepository.findAllByFamilyIdAndRevokedAtIsNull(familyId))
                 .thenReturn(List.of(successor));
@@ -121,7 +132,11 @@ class RefreshTokenServiceTest {
         RefreshToken expired = new RefreshToken(
                 user, RefreshTokenService.sha256Hex(rawExpired), UUID.randomUUID(), Instant.now().minusSeconds(5));
 
-        when(refreshTokenRepository.findByTokenHashForUpdate(expired.getTokenHash()))
+        when(refreshTokenRepository.findUserIdByTokenHash(expired.getTokenHash()))
+                .thenReturn(Optional.of(user.getId()));
+        when(userRepository.findByIdForUpdate(user.getId()))
+                .thenReturn(Optional.of(user));
+        when(refreshTokenRepository.findByTokenHash(expired.getTokenHash()))
                 .thenReturn(Optional.of(expired));
 
         assertThatThrownBy(() -> refreshTokenService.rotate(rawExpired))
@@ -139,7 +154,11 @@ class RefreshTokenServiceTest {
         RefreshToken token = new RefreshToken(
                 suspended, RefreshTokenService.sha256Hex(rawToken), familyId, Instant.now().plus(Duration.ofDays(7)));
 
-        when(refreshTokenRepository.findByTokenHashForUpdate(token.getTokenHash()))
+        when(refreshTokenRepository.findUserIdByTokenHash(token.getTokenHash()))
+                .thenReturn(Optional.of(suspended.getId()));
+        when(userRepository.findByIdForUpdate(suspended.getId()))
+                .thenReturn(Optional.of(suspended));
+        when(refreshTokenRepository.findByTokenHash(token.getTokenHash()))
                 .thenReturn(Optional.of(token));
         when(refreshTokenRepository.findAllByFamilyIdAndRevokedAtIsNull(familyId))
                 .thenReturn(List.of(token));

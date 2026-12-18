@@ -332,8 +332,8 @@ Base path: `/api/v1/auth`
 | 429 | Rate limit exceeded |
 
 **Notes:**
-- If the email is registered: any existing unused password-reset token for that user is invalidated (`used_at` set), a new token is created (1-hour expiry), and the reset email is sent.
-- If the email is not registered: no action taken; response is still `200 OK`.
+- If the email is registered and belongs to an `ACTIVE`, email-verified account: any existing unused password-reset token for that user is invalidated (`used_at` set), a new token is created (30-minute expiry), and the reset email is sent.
+- If the email is not registered, unverified, or suspended: no action taken; response is still `200 OK`.
 
 ---
 
@@ -368,7 +368,7 @@ Base path: `/api/v1/auth`
 |---|---|
 | 400 | Token not found |
 | 400 | Token already used |
-| 400 | Token expired (1-hour window) |
+| 400 | Token expired (30-minute window) |
 | 400 | New password fails validation |
 
 **Notes:**
