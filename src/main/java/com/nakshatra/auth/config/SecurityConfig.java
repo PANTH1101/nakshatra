@@ -27,8 +27,12 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             JwtAuthenticationFilter jwtAuthenticationFilter,
+            RefreshCsrfFilter refreshCsrfFilter,
             ObjectMapper objectMapper) throws Exception {
         return http
+                // Stateless Bearer JWT API does not use session cookies; cookie-bearing refresh/logout
+                // endpoints are protected by SameSite=Lax HttpOnly cookies and RefreshCsrfFilter
+                // (Sec-Fetch-Site cross-site rejection), per Phase 2 API specification.
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
@@ -38,7 +42,8 @@ public class SecurityConfig {
                                 "/swagger-ui/**",
                                 "/v3/api-docs/**",
                                 "/api/v1/auth/register",
-                                "/api/v1/auth/login")
+                                "/api/v1/auth/login",
+                                "/api/v1/auth/refresh")
                         .permitAll()
                         .anyRequest()
                         .authenticated())
@@ -47,6 +52,7 @@ public class SecurityConfig {
                                 writeErrorResponse(response, objectMapper, HttpStatus.UNAUTHORIZED, "Authentication required"))
                         .accessDeniedHandler((request, response, accessDeniedException) ->
                                 writeErrorResponse(response, objectMapper, HttpStatus.FORBIDDEN, "Access denied")))
+                .addFilterBefore(refreshCsrfFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .build();
     }

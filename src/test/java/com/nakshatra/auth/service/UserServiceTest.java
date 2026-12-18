@@ -39,6 +39,7 @@ class UserServiceTest {
     private PasswordEncoder passwordEncoder;
     private EmailService emailService;
     private JwtService jwtService;
+    private RefreshTokenService refreshTokenService;
     private UserService userService;
 
     @BeforeEach
@@ -48,8 +49,14 @@ class UserServiceTest {
         passwordEncoder = new BCryptPasswordEncoder(12);
         emailService = mock(EmailService.class);
         jwtService = new JwtService(TEST_JWT_SECRET, 600);
+        refreshTokenService = mock(RefreshTokenService.class);
         userService = new UserService(
-                userRepository, verificationTokenRepository, passwordEncoder, emailService, jwtService);
+                userRepository,
+                verificationTokenRepository,
+                passwordEncoder,
+                emailService,
+                jwtService,
+                refreshTokenService);
 
         when(userRepository.saveAndFlush(any(User.class))).thenAnswer(invocation -> {
             User user = invocation.getArgument(0);

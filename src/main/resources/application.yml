@@ -39,6 +39,12 @@ app:
   jwt:
     secret: ${JWT_SECRET}
     expiration-seconds: ${JWT_EXPIRATION_SECONDS:600}
+  refresh-token:
+    expiration-days: ${REFRESH_TOKEN_EXPIRATION_DAYS:7}
+    cookie-name: refresh_token
+    cookie-path: /api/v1/auth
+    cookie-secure: ${REFRESH_COOKIE_SECURE:true}
+    cookie-same-site: ${REFRESH_COOKIE_SAME_SITE:Lax}
   mail:
     from: ${MAIL_FROM:no-reply@nakshatra.local}
     from-name: Nakshatra

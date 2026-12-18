@@ -8,6 +8,7 @@ import com.nakshatra.auth.dto.LoginRequest;
 import com.nakshatra.auth.entity.Role;
 import com.nakshatra.auth.entity.User;
 import com.nakshatra.auth.entity.UserStatus;
+import com.nakshatra.auth.repository.RefreshTokenRepository;
 import com.nakshatra.auth.repository.UserRepository;
 import com.nakshatra.auth.repository.UserVerificationTokenRepository;
 import io.jsonwebtoken.Jwts;
@@ -68,6 +69,9 @@ class AuthLoginIntegrationTest {
     private UserRepository userRepository;
 
     @Autowired
+    private RefreshTokenRepository refreshTokenRepository;
+
+    @Autowired
     private UserVerificationTokenRepository verificationTokenRepository;
 
     @Autowired
@@ -81,6 +85,7 @@ class AuthLoginIntegrationTest {
 
     @BeforeEach
     void cleanDatabase() {
+        refreshTokenRepository.deleteAll();
         verificationTokenRepository.deleteAll();
         userRepository.deleteAll();
     }

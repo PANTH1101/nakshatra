@@ -6,3 +6,6 @@ spring:
 logging:
   level:
     com.nakshatra: DEBUG
+app:
+  refresh-token:
+    cookie-secure: false

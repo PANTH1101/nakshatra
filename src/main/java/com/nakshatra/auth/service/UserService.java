@@ -49,6 +49,7 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final EmailService emailService;
     private final JwtService jwtService;
+    private final RefreshTokenService refreshTokenService;
     private final String dummyPasswordHash;
     private final SecureRandom secureRandom = new SecureRandom();
 
@@ -57,14 +58,20 @@ public class UserService {
             UserVerificationTokenRepository verificationTokenRepository,
             PasswordEncoder passwordEncoder,
             EmailService emailService,
-            JwtService jwtService) {
+            JwtService jwtService,
+            RefreshTokenService refreshTokenService) {
         this.userRepository = Objects.requireNonNull(userRepository, "userRepository must not be null");
         this.verificationTokenRepository = Objects.requireNonNull(
                 verificationTokenRepository, "verificationTokenRepository must not be null");
         this.passwordEncoder = Objects.requireNonNull(passwordEncoder, "passwordEncoder must not be null");
         this.emailService = Objects.requireNonNull(emailService, "emailService must not be null");
         this.jwtService = Objects.requireNonNull(jwtService, "jwtService must not be null");
+        this.refreshTokenService = Objects.requireNonNull(
+                refreshTokenService, "refreshTokenService must not be null");
         this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
+    }
+
+    public record LoginResult(LoginResponse loginResponse, String rawRefreshToken) {
     }
 
     /**
@@ -109,7 +116,7 @@ public class UserService {
      * Tracks failed password attempts and enforces a 15-minute lockout after 5 failures.
      */
     @Transactional(noRollbackFor = UnauthorizedException.class)
-    public LoginResponse login(LoginRequest request) {
+    public LoginResult login(LoginRequest request) {
         Objects.requireNonNull(request, "request must not be null");
         var normalizedEmail = request.email().trim().toLowerCase(Locale.ROOT);
         var user = userRepository.findByEmailIgnoreCase(normalizedEmail).orElse(null);
@@ -151,8 +158,10 @@ public class UserService {
         }
 
         var accessToken = jwtService.generateAccessToken(user);
+        var rawRefreshToken = refreshTokenService.issueForLogin(user);
         log.info("Authenticated user {}", user.getId());
-        return new LoginResponse(accessToken, "Bearer", jwtService.getExpirationSeconds());
+        var loginResponse = new LoginResponse(accessToken, "Bearer", jwtService.getExpirationSeconds());
+        return new LoginResult(loginResponse, rawRefreshToken);
     }
 
     private void recordFailedLoginAttempt(User user, Instant now) {
