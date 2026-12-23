@@ -80,6 +80,11 @@ class AuthGoogleOAuth2IntegrationTest {
     @Autowired
     private TestRestTemplate restTemplate;
 
+    @org.junit.jupiter.api.BeforeEach
+    void configureBrowserHeaders() {
+        com.nakshatra.auth.SessionTestClient.configure(restTemplate);
+    }
+
     @Autowired
     private UserRepository userRepository;
 
@@ -132,7 +137,7 @@ class AuthGoogleOAuth2IntegrationTest {
     }
 
     @Test
-    void registersNewApplicantAndRecruiterViaGoogleWithPkceJwtAndRefreshCookie() throws Exception {
+    void registersNewApplicantAndRecruiterViaGoogleWithPkceAndSessionCookie() throws Exception {
         // 1. Start APPLICANT Google OAuth2
         ResponseEntity<String> startApplicant = noRedirectRestTemplate.getForEntity(
                 url("/api/v1/auth/oauth2/google?role=APPLICANT"), String.class);
@@ -160,15 +165,14 @@ class AuthGoogleOAuth2IntegrationTest {
 
         assertThat(callback.getStatusCode()).isEqualTo(HttpStatus.OK);
         JsonNode json = objectMapper.readTree(callback.getBody());
-        assertThat(json.path("data").path("accessToken").asText()).isNotBlank();
+        assertThat(json.path("data").path("role").asText()).isEqualTo("APPLICANT");
         assertThat(json.path("data").path("isNewUser").asBoolean()).isTrue();
 
-        String refreshSetCookie = callback.getHeaders().get(HttpHeaders.SET_COOKIE).stream()
-                .filter(c -> c.startsWith("refresh_token="))
-                .findFirst()
-                .orElseThrow();
-        String rawRefresh = extractCookieValue(refreshSetCookie, "refresh_token");
-        assertThat(callback.getBody()).doesNotContain(rawRefresh);
+        var sessionCookie = com.nakshatra.auth.SessionTestClient.cookie(callback);
+        var meHeaders = new HttpHeaders();
+        meHeaders.set(HttpHeaders.COOKIE, sessionCookie);
+        assertThat(restTemplate.exchange(url("/api/v1/auth/me"), HttpMethod.GET,
+                new HttpEntity<>(meHeaders), String.class).getStatusCode()).isEqualTo(HttpStatus.OK);
 
         // Verify PKCE verifier matched S256 challenge and exact redirectUri was passed
         ArgumentCaptor<String> verifierCaptor = ArgumentCaptor.forClass(String.class);
@@ -182,7 +186,7 @@ class AuthGoogleOAuth2IntegrationTest {
         assertThat(saved.getPasswordHash()).isNull();
         assertThat(saved.getStatus()).isEqualTo(UserStatus.ACTIVE);
         assertThat(saved.getEmailVerifiedAt()).isNotNull();
-        assertThat(refreshTokenRepository.findAllByUserIdAndRevokedAtIsNull(saved.getId())).hasSize(1);
+        assertThat(refreshTokenRepository.findAllByUserIdAndRevokedAtIsNull(saved.getId())).isEmpty();
         assertThat(externalIdentityRepository.findByProviderAndProviderSubject(AuthProvider.GOOGLE, "sub-app-1"))
                 .isPresent();
 
@@ -350,10 +354,10 @@ class AuthGoogleOAuth2IntegrationTest {
                 url("/api/v1/auth/login"),
                 new LoginRequest("pw-user@example.com", "S3cur3P@ss!"),
                 String.class);
-        String accessToken = objectMapper.readTree(loginRes.getBody()).path("data").path("accessToken").asText();
+        String loginCookie = com.nakshatra.auth.SessionTestClient.cookie(loginRes);
 
         var authHeaders = new HttpHeaders();
-        authHeaders.setBearerAuth(accessToken);
+        authHeaders.set(HttpHeaders.COOKIE, loginCookie);
         ResponseEntity<String> wrongPwLink = restTemplate.postForEntity(
                 url("/api/v1/auth/oauth2/google/link/start"),
                 new HttpEntity<>(new GoogleLinkStartRequest("WrongPass1!"), authHeaders),
@@ -375,8 +379,7 @@ class AuthGoogleOAuth2IntegrationTest {
                 .thenReturn(new GoogleOAuthClient.GoogleIdTokenClaims("sub-pw-1", "pw-user@example.com", true));
 
         var completeHeaders = new HttpHeaders();
-        completeHeaders.setBearerAuth(accessToken);
-        completeHeaders.add(HttpHeaders.COOKIE, "oauth_binding=" + linkBinding);
+        completeHeaders.set(HttpHeaders.COOKIE, loginCookie + "; oauth_binding=" + linkBinding);
         ResponseEntity<String> linkComplete = restTemplate.postForEntity(
                 url("/api/v1/auth/oauth2/google/link/complete"),
                 new HttpEntity<>(new GoogleLinkCompleteRequest("code-link", linkState), completeHeaders),
@@ -395,9 +398,9 @@ class AuthGoogleOAuth2IntegrationTest {
                 url("/api/v1/auth/login"),
                 new LoginRequest("other@example.com", "S3cur3P@ss!"),
                 String.class);
-        String otherToken = objectMapper.readTree(otherLogin.getBody()).path("data").path("accessToken").asText();
+        String otherCookie = com.nakshatra.auth.SessionTestClient.cookie(otherLogin);
         var otherAuthHeaders = new HttpHeaders();
-        otherAuthHeaders.setBearerAuth(otherToken);
+        otherAuthHeaders.set(HttpHeaders.COOKIE, otherCookie);
         ResponseEntity<String> otherLinkStart = restTemplate.postForEntity(
                 url("/api/v1/auth/oauth2/google/link/start"),
                 new HttpEntity<>(new GoogleLinkStartRequest("S3cur3P@ss!"), otherAuthHeaders),
@@ -408,8 +411,7 @@ class AuthGoogleOAuth2IntegrationTest {
                 otherLinkStart.getHeaders().getFirst(HttpHeaders.SET_COOKIE), "oauth_binding");
 
         var otherCompleteHeaders = new HttpHeaders();
-        otherCompleteHeaders.setBearerAuth(otherToken);
-        otherCompleteHeaders.add(HttpHeaders.COOKIE, "oauth_binding=" + otherBinding);
+        otherCompleteHeaders.set(HttpHeaders.COOKIE, otherCookie + "; oauth_binding=" + otherBinding);
         ResponseEntity<String> duplicateLink = restTemplate.postForEntity(
                 url("/api/v1/auth/oauth2/google/link/complete"),
                 new HttpEntity<>(new GoogleLinkCompleteRequest("code-link", otherState), otherCompleteHeaders),
@@ -430,9 +432,9 @@ class AuthGoogleOAuth2IntegrationTest {
                 url("/api/v1/auth/login"),
                 new LoginRequest("third@example.com", "S3cur3P@ss!"),
                 String.class);
-        String thirdToken = objectMapper.readTree(thirdLogin.getBody()).path("data").path("accessToken").asText();
+        String thirdCookie = com.nakshatra.auth.SessionTestClient.cookie(thirdLogin);
         var thirdAuthHeaders = new HttpHeaders();
-        thirdAuthHeaders.setBearerAuth(thirdToken);
+        thirdAuthHeaders.set(HttpHeaders.COOKIE, thirdCookie);
         ResponseEntity<String> thirdLinkStart = restTemplate.postForEntity(
                 url("/api/v1/auth/oauth2/google/link/start"),
                 new HttpEntity<>(new GoogleLinkStartRequest("S3cur3P@ss!"), thirdAuthHeaders),
@@ -443,8 +445,7 @@ class AuthGoogleOAuth2IntegrationTest {
                 thirdLinkStart.getHeaders().getFirst(HttpHeaders.SET_COOKIE), "oauth_binding");
 
         var crossUserHeaders = new HttpHeaders();
-        crossUserHeaders.setBearerAuth(otherToken);
-        crossUserHeaders.add(HttpHeaders.COOKIE, "oauth_binding=" + thirdBinding);
+        crossUserHeaders.set(HttpHeaders.COOKIE, otherCookie + "; oauth_binding=" + thirdBinding);
         ResponseEntity<String> crossUserComplete = restTemplate.postForEntity(
                 url("/api/v1/auth/oauth2/google/link/complete"),
                 new HttpEntity<>(new GoogleLinkCompleteRequest("code-link", thirdState), crossUserHeaders),

@@ -59,6 +59,11 @@ class AuthRegistrationIntegrationTest {
     @Autowired
     private TestRestTemplate restTemplate;
 
+    @org.junit.jupiter.api.BeforeEach
+    void configureBrowserHeaders() {
+        com.nakshatra.auth.SessionTestClient.configure(restTemplate);
+    }
+
     @Autowired
     private UserRepository userRepository;
 

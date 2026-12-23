@@ -85,7 +85,7 @@ public class PasswordResetService {
     /**
      * Completes a password reset under a PostgreSQL {@code FOR UPDATE} lock on {@code app.users},
      * updating the BCrypt password hash, invalidating all active reset tokens, and revoking
-     * all active refresh-token sessions for the user.
+     * all JDBC and legacy refresh-token sessions for the user.
      */
     @Transactional
     public void resetPassword(String rawToken, String newPassword) {
@@ -112,6 +112,7 @@ public class PasswordResetService {
             throw new InvalidRequestException(INVALID_TOKEN_MESSAGE);
         }
 
+        user.invalidateSessions();
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         user.setFailedLoginAttempts(0);
         user.setFailedLoginWindowStartedAt(null);

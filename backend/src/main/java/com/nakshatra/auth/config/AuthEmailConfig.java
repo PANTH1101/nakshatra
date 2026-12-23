@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
 
 /**
  * Configures {@link EmailService} using SMTP when {@link JavaMailSender} is available,
@@ -24,6 +25,10 @@ public class AuthEmailConfig {
             @Value("${app.mail.verification-base-url:http://localhost:8080/api/v1/auth/verify-email}") String verificationBaseUrl,
             @Value("${app.mail.password-reset-base-url:http://localhost:8080/api/v1/auth/reset-password}") String passwordResetBaseUrl) {
         JavaMailSender mailSender = mailSenderProvider.getIfAvailable();
+        if (mailSender instanceof JavaMailSenderImpl impl
+                && (impl.getHost() == null || impl.getHost().isBlank())) {
+            return new LoggingEmailService();
+        }
         if (mailSender != null) {
             return new SmtpEmailService(
                     mailSender, fromAddress, fromName, verificationBaseUrl, passwordResetBaseUrl);

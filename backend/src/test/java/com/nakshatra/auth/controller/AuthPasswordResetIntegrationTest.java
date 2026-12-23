@@ -72,6 +72,11 @@ class AuthPasswordResetIntegrationTest {
     @Autowired
     private TestRestTemplate restTemplate;
 
+    @org.junit.jupiter.api.BeforeEach
+    void configureBrowserHeaders() {
+        com.nakshatra.auth.SessionTestClient.configure(restTemplate);
+    }
+
     @Autowired
     private UserRepository userRepository;
 
@@ -116,13 +121,13 @@ class AuthPasswordResetIntegrationTest {
     void fullResetFlowUpdatesPasswordRevokesRefreshTokensAndRejectsOldPassword() {
         User user = createUser("reset-flow@example.com", "OldP@ssw0rd1!", UserStatus.ACTIVE, Instant.now());
 
-        // Login first to obtain an active refresh token
+        // Login first to obtain an active session
         ResponseEntity<String> loginResponse = restTemplate.postForEntity(
                 url("/api/v1/auth/login"),
                 new LoginRequest("reset-flow@example.com", "OldP@ssw0rd1!"),
                 String.class);
         assertThat(loginResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
-        String oldRefreshCookie = extractCookieValue(loginResponse.getHeaders().getFirst(HttpHeaders.SET_COOKIE));
+        String oldSessionCookie = com.nakshatra.auth.SessionTestClient.cookie(loginResponse);
 
         // Forgot password creates 30-minute hashed token and dispatches email
         Instant before = Instant.now();
@@ -154,12 +159,12 @@ class AuthPasswordResetIntegrationTest {
         assertThat(passwordResetTokenRepository.findAllByUserIdAndUsedAtIsNull(user.getId())).isEmpty();
         assertThat(refreshTokenRepository.findAllByUserIdAndRevokedAtIsNull(user.getId())).isEmpty();
 
-        // Old refresh token is now rejected
-        var refreshHeaders = new HttpHeaders();
-        refreshHeaders.add(HttpHeaders.COOKIE, "refresh_token=" + oldRefreshCookie);
-        ResponseEntity<String> refreshAfterReset = restTemplate.postForEntity(
-                url("/api/v1/auth/refresh"), new HttpEntity<>(refreshHeaders), String.class);
-        assertThat(refreshAfterReset.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        // Old session is now rejected
+        var sessionHeaders = new HttpHeaders();
+        sessionHeaders.add(HttpHeaders.COOKIE, oldSessionCookie);
+        ResponseEntity<String> sessionAfterReset = restTemplate.exchange(
+                url("/api/v1/auth/me"), org.springframework.http.HttpMethod.GET, new HttpEntity<>(sessionHeaders), String.class);
+        assertThat(sessionAfterReset.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
 
         // Old password fails; new password succeeds
         ResponseEntity<String> oldPwLogin = restTemplate.postForEntity(
@@ -356,14 +361,14 @@ class AuthPasswordResetIntegrationTest {
     }
 
     @Test
-    void passwordResetVersusConcurrentRefreshLeavesNoActiveRefreshTokens() throws Exception {
+    void passwordResetInvalidatesSessionDespiteConcurrentRead() throws Exception {
         User user = createUser("race-reset-refresh@example.com", "OldP@ssw0rd1!", UserStatus.ACTIVE, Instant.now());
 
         ResponseEntity<String> loginResponse = restTemplate.postForEntity(
                 url("/api/v1/auth/login"),
                 new LoginRequest("race-reset-refresh@example.com", "OldP@ssw0rd1!"),
                 String.class);
-        String oldRefreshToken = extractCookieValue(loginResponse.getHeaders().getFirst(HttpHeaders.SET_COOKIE));
+        String oldSessionCookie = com.nakshatra.auth.SessionTestClient.cookie(loginResponse);
 
         restTemplate.postForEntity(
                 url("/api/v1/auth/forgot-password"),
@@ -380,20 +385,24 @@ class AuthPasswordResetIntegrationTest {
                         new ResetPasswordRequest(rawResetToken, "N3wP@ssw0rd2!"),
                         String.class);
             });
-            Future<ResponseEntity<String>> refreshFuture = executor.submit(() -> {
+            Future<ResponseEntity<String>> sessionFuture = executor.submit(() -> {
                 latch.await();
                 var headers = new HttpHeaders();
-                headers.add(HttpHeaders.COOKIE, "refresh_token=" + oldRefreshToken);
-                return restTemplate.postForEntity(
-                        url("/api/v1/auth/refresh"), new HttpEntity<>(headers), String.class);
+                headers.add(HttpHeaders.COOKIE, oldSessionCookie);
+                return restTemplate.exchange(
+                url("/api/v1/auth/me"), org.springframework.http.HttpMethod.GET, new HttpEntity<>(headers), String.class);
             });
             latch.countDown();
 
             assertThat(resetFuture.get().getStatusCode()).isEqualTo(HttpStatus.OK);
-            HttpStatus refreshStatus = HttpStatus.valueOf(refreshFuture.get().getStatusCode().value());
-            assertThat(refreshStatus).isIn(HttpStatus.OK, HttpStatus.UNAUTHORIZED);
+            HttpStatus sessionStatus = HttpStatus.valueOf(sessionFuture.get().getStatusCode().value());
+            assertThat(sessionStatus).isIn(HttpStatus.OK, HttpStatus.UNAUTHORIZED);
         }
 
+        var check = new HttpHeaders();
+        check.set(HttpHeaders.COOKIE, oldSessionCookie);
+        assertThat(restTemplate.exchange(url("/api/v1/auth/me"), org.springframework.http.HttpMethod.GET,
+                new HttpEntity<>(check), String.class).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         // Regardless of which thread acquired the user row lock first, zero active refresh tokens remain.
         assertThat(refreshTokenRepository.findAllByUserIdAndRevokedAtIsNull(user.getId())).isEmpty();
     }
@@ -424,10 +433,6 @@ class AuthPasswordResetIntegrationTest {
         return userRepository.saveAndFlush(user);
     }
 
-    private static String extractCookieValue(String setCookieHeader) {
-        String pair = setCookieHeader.split(";", 2)[0];
-        return pair.substring("refresh_token=".length());
-    }
 
     private static String sha256Hex(String rawToken) {
         try {

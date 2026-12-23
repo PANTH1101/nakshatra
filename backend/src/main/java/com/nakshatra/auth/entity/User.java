@@ -46,6 +46,17 @@ public class User {
     @Column(name = "email_verified_at")
     private Instant emailVerifiedAt;
 
+    @Column(name = "session_version", nullable = false)
+    private long sessionVersion;
+
+    public long getSessionVersion() {
+        return sessionVersion;
+    }
+
+    public void invalidateSessions() {
+        sessionVersion++;
+    }
+
     @Column(name = "failed_login_attempts", nullable = false)
     private int failedLoginAttempts;
 

@@ -52,6 +52,11 @@ class InfrastructureIntegrationTest {
 
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private TestRestTemplate restTemplate;
+
+    @org.junit.jupiter.api.BeforeEach
+    void configureBrowserHeaders() {
+        com.nakshatra.auth.SessionTestClient.configure(restTemplate);
+    }
     @Autowired private OpenAPI openAPI;
     @LocalServerPort private int port;
 

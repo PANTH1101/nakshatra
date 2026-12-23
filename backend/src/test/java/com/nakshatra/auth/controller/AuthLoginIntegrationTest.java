@@ -65,6 +65,11 @@ class AuthLoginIntegrationTest {
     @Autowired
     private TestRestTemplate restTemplate;
 
+    @org.junit.jupiter.api.BeforeEach
+    void configureBrowserHeaders() {
+        com.nakshatra.auth.SessionTestClient.configure(restTemplate);
+    }
+
     @Autowired
     private UserRepository userRepository;
 
@@ -102,10 +107,9 @@ class AuthLoginIntegrationTest {
         assertThat(loginResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
         JsonNode root = objectMapper.readTree(loginResponse.getBody());
         assertThat(root.path("success").asBoolean()).isTrue();
-        String accessToken = root.path("data").path("accessToken").asText();
-        assertThat(accessToken).isNotBlank();
-        assertThat(root.path("data").path("tokenType").asText()).isEqualTo("Bearer");
-        assertThat(root.path("data").path("expiresIn").asLong()).isEqualTo(600L);
+        assertThat(root.path("data").path("role").asText()).isEqualTo("APPLICANT");
+        assertThat(root.path("data").has("accessToken")).isFalse();
+        assertThat(root.path("data").has("sessionVersion")).isFalse();
 
         // Unauthenticated request to secured endpoint -> 401
         ResponseEntity<String> unauth = restTemplate.getForEntity(url("/api/v1/probe/applicant"), String.class);
@@ -113,7 +117,7 @@ class AuthLoginIntegrationTest {
 
         // Authenticated APPLICANT -> 200 on applicant endpoint, 403 on recruiter endpoint
         var headers = new HttpHeaders();
-        headers.setBearerAuth(accessToken);
+        headers.set(HttpHeaders.COOKIE, com.nakshatra.auth.SessionTestClient.cookie(loginResponse));
         ResponseEntity<String> applicantOk = restTemplate.exchange(
                 url("/api/v1/probe/applicant"), HttpMethod.GET, new HttpEntity<>(headers), String.class);
         assertThat(applicantOk.getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -269,6 +273,100 @@ class AuthLoginIntegrationTest {
                 url("/api/v1/probe/applicant"), HttpMethod.GET, new HttpEntity<>(expiredHeaders), String.class);
         assertThat(expiredResponse.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(expiredResponse.getBody()).contains("\"success\":false", "\"message\":\"Authentication required\"");
+    }
+
+    @Autowired
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    private ResponseEntity<String> signIn(String cookie) {
+        var headers = new HttpHeaders();
+        if (cookie != null) headers.set(HttpHeaders.COOKIE, cookie);
+        return restTemplate.postForEntity(url("/api/v1/auth/login"),
+                new HttpEntity<>(new LoginRequest("session@example.com", sessionPassword), headers), String.class);
+    }
+
+    private final String sessionPassword = java.util.UUID.randomUUID() + "Az1!";
+
+    private String startSession() {
+        createUser("session@example.com", sessionPassword, UserStatus.ACTIVE, Instant.now(), Role.APPLICANT);
+        return com.nakshatra.auth.SessionTestClient.cookie(signIn(null));
+    }
+
+    private ResponseEntity<String> me(String cookie) {
+        var headers = new HttpHeaders();
+        headers.set(HttpHeaders.COOKIE, cookie);
+        return restTemplate.exchange(url("/api/v1/auth/me"), HttpMethod.GET, new HttpEntity<>(headers), String.class);
+    }
+
+    @Test
+    void persistentSessionSurvivesParallelReadsAndChangesIdOnLogin() throws Exception {
+        String original = startSession();
+        var login = signIn(original);
+        var header = login.getHeaders().getFirst(HttpHeaders.SET_COOKIE);
+        assertThat(header != null && header.contains("HttpOnly") && header.contains("Path=/")
+                && header.contains("SameSite=Lax") && header.contains("Max-Age=604800")).isTrue();
+        var current = com.nakshatra.auth.SessionTestClient.cookie(login);
+        assertThat(original.equals(current)).isFalse();
+        assertThat(me(original).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(4)) {
+            var reads = java.util.stream.IntStream.range(0, 8).mapToObj(i -> pool.submit(() -> me(current))).toList();
+            for (var read : reads) {
+                var result = read.get();
+                assertThat(result.getStatusCode()).isEqualTo(HttpStatus.OK);
+                assertThat(result.getHeaders().containsKey(HttpHeaders.SET_COOKIE)).isFalse();
+            }
+        }
+        assertThat(refreshTokenRepository.count()).isZero();
+    }
+
+    @Test
+    void logoutInvalidatesOnlyThisSessionAndRequiresCsrfHeader() {
+        var first = startSession();
+        var second = com.nakshatra.auth.SessionTestClient.cookie(signIn(null));
+        var headers = new HttpHeaders();
+        headers.set(HttpHeaders.COOKIE, first);
+        var logout = url("/api/v1/auth/logout");
+        var blocked = new TestRestTemplate().postForEntity(logout, new HttpEntity<>(headers), String.class);
+        assertThat(blocked.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(me(first).getStatusCode()).isEqualTo(HttpStatus.OK);
+        var response = restTemplate.postForEntity(logout, new HttpEntity<>(headers), String.class);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getHeaders().getFirst(HttpHeaders.SET_COOKIE)).contains("Max-Age=0");
+        assertThat(me(first).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(me(second).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(restTemplate.postForEntity(logout, new HttpEntity<>(headers), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void rejectsExpiredSessionFromJdbc() {
+        var cookie = startSession();
+        String user = userRepository.findByEmailIgnoreCase("session@example.com").orElseThrow().getId().toString();
+        assertThat(jdbc.update("update app.spring_session set last_access_time=0, expiry_time=0 where principal_name=?", user))
+                .isEqualTo(1);
+        assertThat(me(cookie).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void suspendedAccountLosesAccessOnNextRequest() {
+        var cookie = startSession();
+        var user = userRepository.findByEmailIgnoreCase("session@example.com").orElseThrow();
+        user.setStatus(UserStatus.SUSPENDED);
+        userRepository.saveAndFlush(user);
+        assertThat(me(cookie).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        user.setStatus(UserStatus.ACTIVE);
+        userRepository.saveAndFlush(user);
+        assertThat(me(cookie).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void recentlyAccessedSessionStillExpiresAfterSevenDays() {
+        var cookie = startSession();
+        String user = userRepository.findByEmailIgnoreCase("session@example.com").orElseThrow().getId().toString();
+        long created = Instant.now().minus(java.time.Duration.ofDays(7)).toEpochMilli();
+        assertThat(jdbc.update("update app.spring_session set creation_time=? where principal_name=?", created, user))
+                .isEqualTo(1);
+        assertThat(me(cookie).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 
     private void createUser(String email, String rawPassword, UserStatus status, Instant emailVerifiedAt, Role role) {

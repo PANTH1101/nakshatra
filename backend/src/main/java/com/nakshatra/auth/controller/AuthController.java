@@ -1,5 +1,7 @@
 package com.nakshatra.auth.controller;
 
+import com.nakshatra.auth.config.SessionAuthenticationFilter;
+import org.springframework.web.bind.annotation.GetMapping;
 import com.nakshatra.auth.dto.ForgotPasswordRequest;
 import com.nakshatra.auth.dto.LoginRequest;
 import com.nakshatra.auth.dto.LoginResponse;
@@ -10,8 +12,6 @@ import com.nakshatra.auth.dto.ResetPasswordRequest;
 import com.nakshatra.auth.dto.VerifyEmailRequest;
 import com.nakshatra.auth.service.EmailVerificationService;
 import com.nakshatra.auth.service.PasswordResetService;
-import com.nakshatra.auth.service.RefreshCookieService;
-import com.nakshatra.auth.service.RefreshTokenService;
 import com.nakshatra.auth.service.UserService;
 import com.nakshatra.common.response.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -20,7 +20,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.Objects;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -33,30 +32,22 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequestMapping("/api/v1/auth")
-@Tag(name = "Authentication", description = "User registration, email verification, login, token refresh, and logout")
+@Tag(name = "Authentication", description = "User registration, email verification, login, session restoration, and logout")
 public class AuthController {
 
     private final UserService userService;
     private final EmailVerificationService emailVerificationService;
     private final PasswordResetService passwordResetService;
-    private final RefreshTokenService refreshTokenService;
-    private final RefreshCookieService refreshCookieService;
 
     public AuthController(
             UserService userService,
             EmailVerificationService emailVerificationService,
-            PasswordResetService passwordResetService,
-            RefreshTokenService refreshTokenService,
-            RefreshCookieService refreshCookieService) {
+            PasswordResetService passwordResetService) {
         this.userService = Objects.requireNonNull(userService, "userService must not be null");
         this.emailVerificationService = Objects.requireNonNull(
                 emailVerificationService, "emailVerificationService must not be null");
         this.passwordResetService = Objects.requireNonNull(
                 passwordResetService, "passwordResetService must not be null");
-        this.refreshTokenService = Objects.requireNonNull(
-                refreshTokenService, "refreshTokenService must not be null");
-        this.refreshCookieService = Objects.requireNonNull(
-                refreshCookieService, "refreshCookieService must not be null");
     }
 
     @PostMapping("/register")
@@ -69,32 +60,24 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<ApiResponse<LoginResponse>> login(@Valid @RequestBody LoginRequest request) {
-        var result = userService.login(request);
-        var cookie = refreshCookieService.createRefreshCookie(result.rawRefreshToken());
-        return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, cookie.toString())
-                .body(ApiResponse.success("Login successful.", result.loginResponse()));
+    public ResponseEntity<ApiResponse<LoginResponse>> login(
+            @Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest) {
+        var login = userService.login(request);
+        SessionAuthenticationFilter.start(httpRequest, login);
+        return ResponseEntity.ok(ApiResponse.success("Login successful.", login));
     }
 
-    @PostMapping("/refresh")
-    public ResponseEntity<ApiResponse<LoginResponse>> refresh(HttpServletRequest request) {
-        var rawToken = refreshCookieService.extractRefreshToken(request).orElse(null);
-        var result = refreshTokenService.rotate(rawToken);
-        var cookie = refreshCookieService.createRefreshCookie(result.rawRefreshToken());
-        return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, cookie.toString())
-                .body(ApiResponse.success("Token refreshed.", result.loginResponse()));
+    @GetMapping("/me")
+    public ApiResponse<LoginResponse> me(HttpServletRequest request) {
+        var login = (LoginResponse) request.getAttribute(LoginResponse.class.getName());
+        return ApiResponse.success("Session active.", login);
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<ApiResponse<Void>> logout(HttpServletRequest request) {
-        refreshCookieService.extractRefreshToken(request)
-                .ifPresent(refreshTokenService::revokeOnLogout);
-        var clearedCookie = refreshCookieService.clearRefreshCookie();
-        return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, clearedCookie.toString())
-                .body(ApiResponse.success("Logged out successfully.", null));
+    public ApiResponse<Void> logout(HttpServletRequest request) {
+        var session = request.getSession(false);
+        if (session != null) session.invalidate();
+        return ApiResponse.success("Logged out successfully.", null);
     }
 
     @PostMapping("/verify-email")
@@ -136,7 +119,7 @@ public class AuthController {
     }
 
     @PostMapping("/reset-password")
-    @Operation(summary = "Reset password", description = "Validates the one-time reset token, updates the password, invalidates active reset tokens, and revokes all active refresh tokens.")
+    @Operation(summary = "Reset password", description = "Validates the one-time reset token, updates the password, invalidates active reset tokens, and invalidates all sessions.")
     @ApiResponses({
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Password reset successfully"),
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Invalid/expired reset token or invalid new password")

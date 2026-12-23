@@ -12,20 +12,16 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Enforces Fetch-Metadata and {@code Origin} CSRF protection on cookie-bearing refresh and logout endpoints.
+ * Enforces Fetch-Metadata and {@code Origin} CSRF protection on all unsafe requests.
  * Rejects {@code cross-site} requests, untrusted {@code same-site} sibling subdomains, and mismatched {@code Origin} headers.
  */
-@Component
-public class RefreshCsrfFilter extends OncePerRequestFilter {
+public class SessionCsrfFilter extends OncePerRequestFilter {
 
     private static final String SEC_FETCH_SITE = "Sec-Fetch-Site";
     private static final String CROSS_SITE = "cross-site";
@@ -34,25 +30,21 @@ public class RefreshCsrfFilter extends OncePerRequestFilter {
     private final ObjectMapper objectMapper;
     private final Set<String> allowedOrigins;
 
-    public RefreshCsrfFilter(
+    public SessionCsrfFilter(
             ObjectMapper objectMapper,
-            @Value("${app.auth.csrf-allowed-origins:}") List<String> allowedOrigins) {
+            List<String> allowedOrigins) {
         this.objectMapper = Objects.requireNonNull(objectMapper, "objectMapper must not be null");
         this.allowedOrigins = allowedOrigins == null
                 ? Set.of()
                 : allowedOrigins.stream()
                         .map(String::trim)
-                        .filter(s -> !s.isEmpty())
+                        .filter(s -> !s.isEmpty() && !s.contains("*"))
                         .collect(Collectors.toUnmodifiableSet());
     }
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        if (!HttpMethod.POST.matches(request.getMethod())) {
-            return true;
-        }
-        String uri = request.getRequestURI();
-        return !"/api/v1/auth/refresh".equals(uri) && !"/api/v1/auth/logout".equals(uri);
+        return Set.of("GET", "HEAD", "OPTIONS").contains(request.getMethod());
     }
 
     @Override
@@ -60,6 +52,11 @@ public class RefreshCsrfFilter extends OncePerRequestFilter {
             HttpServletRequest request,
             HttpServletResponse response,
             FilterChain filterChain) throws ServletException, IOException {
+        // A cross-origin form cannot supply this header. Cross-origin API access is disabled.
+        if (!"XMLHttpRequest".equals(request.getHeader("X-Requested-With"))) {
+            reject(response);
+            return;
+        }
         String fetchSite = request.getHeader(SEC_FETCH_SITE);
         String origin = request.getHeader(HttpHeaders.ORIGIN);
 

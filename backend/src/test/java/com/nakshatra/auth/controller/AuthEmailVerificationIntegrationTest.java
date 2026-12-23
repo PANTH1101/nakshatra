@@ -67,6 +67,11 @@ class AuthEmailVerificationIntegrationTest {
     @Autowired
     private TestRestTemplate restTemplate;
 
+    @org.junit.jupiter.api.BeforeEach
+    void configureBrowserHeaders() {
+        com.nakshatra.auth.SessionTestClient.configure(restTemplate);
+    }
+
     @Autowired
     private UserRepository userRepository;
 
@@ -138,7 +143,7 @@ class AuthEmailVerificationIntegrationTest {
                 new LoginRequest("verify-flow@example.com", "S3cur3P@ss!"),
                 String.class);
         assertThat(verifiedLogin.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(verifiedLogin.getBody()).contains("accessToken");
+        assertThat(verifiedLogin.getBody()).contains("userId").doesNotContain("accessToken");
     }
 
     @Test

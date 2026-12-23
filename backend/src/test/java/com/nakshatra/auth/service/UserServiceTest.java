@@ -31,16 +31,12 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 class UserServiceTest {
 
-    private static final String TEST_JWT_SECRET =
-            "dGVzdC1qd3Qtc2VjcmV0LWtleS1mb3ItbmFrc2hhdHJhLWludGVncmF0aW9uLXRlc3RzLTI1Ng==";
 
     private UserRepository userRepository;
     private UserVerificationTokenRepository verificationTokenRepository;
     private PasswordEncoder passwordEncoder;
     private EmailService emailService;
     private EmailVerificationService emailVerificationService;
-    private JwtService jwtService;
-    private RefreshTokenService refreshTokenService;
     private UserService userService;
 
     @BeforeEach
@@ -51,14 +47,10 @@ class UserServiceTest {
         emailService = mock(EmailService.class);
         emailVerificationService = new EmailVerificationService(
                 userRepository, verificationTokenRepository, emailService);
-        jwtService = new JwtService(TEST_JWT_SECRET, 600);
-        refreshTokenService = mock(RefreshTokenService.class);
         userService = new UserService(
                 userRepository,
                 passwordEncoder,
-                emailVerificationService,
-                jwtService,
-                refreshTokenService);
+                emailVerificationService);
 
         when(userRepository.saveAndFlush(any(User.class))).thenAnswer(invocation -> {
             User user = invocation.getArgument(0);

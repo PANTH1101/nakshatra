@@ -3,6 +3,11 @@ spring:
     name: nakshatra-backend
   profiles:
     default: dev
+  session:
+    timeout: 7d
+    jdbc:
+      initialize-schema: never
+      table-name: app.spring_session
   datasource:
     url: ${DB_POOL_URL}
     username: ${DB_USERNAME}
@@ -14,11 +19,39 @@ spring:
     open-in-view: false
   flyway:
     enabled: true
+    default-schema: app
+    schemas:
+      - app
+    create-schemas: true
     locations: classpath:db/migration
     url: ${DB_DIRECT_URL}
     user: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
 server:
+  servlet:
+    session:
+      cookie:
+        name: NAKSHATRA_SESSION
+        path: /
+        max-age: 7d
+        http-only: true
+        same-site: lax
+        secure: true
   port: ${SERVER_PORT:8080}
 management:
   endpoints:
@@ -28,6 +61,9 @@ management:
   endpoint:
     health:
       show-details: never
+  health:
+    mail:
+      enabled: ${MAIL_HEALTH_ENABLED:false}
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
@@ -36,20 +72,13 @@ logging:
     root: INFO
     com.nakshatra: INFO
 app:
-  jwt:
-    secret: ${JWT_SECRET}
-    expiration-seconds: ${JWT_EXPIRATION_SECONDS:600}
-  refresh-token:
-    expiration-days: ${REFRESH_TOKEN_EXPIRATION_DAYS:7}
-    cookie-name: refresh_token
-    cookie-path: /api/v1/auth
-    cookie-secure: ${REFRESH_COOKIE_SECURE:true}
-    cookie-same-site: ${REFRESH_COOKIE_SAME_SITE:Lax}
+  auth:
+    csrf-allowed-origins: ${APP_CSRF_ALLOWED_ORIGINS:}
   mail:
-    from: ${MAIL_FROM:no-reply@nakshatra.local}
+    from: ${MAIL_FROM:${MAIL_USERNAME:no-reply@nakshatra.local}}
     from-name: Nakshatra
-    verification-base-url: ${APP_VERIFICATION_BASE_URL:http://localhost:8080/api/v1/auth/verify-email}
-    password-reset-base-url: ${APP_PASSWORD_RESET_BASE_URL:http://localhost:8080/api/v1/auth/reset-password}
+    verification-base-url: ${APP_VERIFICATION_BASE_URL:http://localhost:5173/verify-email}
+    password-reset-base-url: ${APP_PASSWORD_RESET_BASE_URL:http://localhost:5173/reset-password}
   oauth2:
     google:
       client-id: ${GOOGLE_CLIENT_ID:}
@@ -59,3 +88,38 @@ app:
       token-uri: https://oauth2.googleapis.com/token
       jwk-set-uri: https://www.googleapis.com/oauth2/v3/certs
       transaction-ttl-seconds: 300
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    trust-forward-headers: ${RATE_LIMIT_TRUST_FORWARD_HEADERS:false}
+    trusted-proxies: ${RATE_LIMIT_TRUSTED_PROXIES:}
+    max-buckets: ${RATE_LIMIT_MAX_BUCKETS:10000}
+    rules:
+      register:
+        capacity: ${RATE_LIMIT_REGISTER_CAPACITY:10}
+        refill-seconds: ${RATE_LIMIT_REGISTER_REFILL_SECONDS:3600}
+      login:
+        capacity: ${RATE_LIMIT_LOGIN_CAPACITY:20}
+        refill-seconds: ${RATE_LIMIT_LOGIN_REFILL_SECONDS:900}
+      resend-verification:
+        capacity: ${RATE_LIMIT_RESEND_CAPACITY:3}
+        refill-seconds: ${RATE_LIMIT_RESEND_REFILL_SECONDS:3600}
+      forgot-password:
+        capacity: ${RATE_LIMIT_FORGOT_PASSWORD_CAPACITY:3}
+        refill-seconds: ${RATE_LIMIT_FORGOT_PASSWORD_REFILL_SECONDS:3600}
+      reset-password:
+        capacity: ${RATE_LIMIT_RESET_PASSWORD_CAPACITY:5}
+        refill-seconds: ${RATE_LIMIT_RESET_PASSWORD_REFILL_SECONDS:900}
+      oauth-start:
+        capacity: ${RATE_LIMIT_OAUTH_START_CAPACITY:20}
+        refill-seconds: ${RATE_LIMIT_OAUTH_START_REFILL_SECONDS:900}
+      oauth-callback:
+        capacity: ${RATE_LIMIT_OAUTH_CALLBACK_CAPACITY:20}
+        refill-seconds: ${RATE_LIMIT_OAUTH_CALLBACK_REFILL_SECONDS:900}
+      oauth-link:
+        capacity: ${RATE_LIMIT_OAUTH_LINK_CAPACITY:10}
+        refill-seconds: ${RATE_LIMIT_OAUTH_LINK_REFILL_SECONDS:900}
+  bootstrap:
+    admin:
+      enabled: ${BOOTSTRAP_ADMIN_ENABLED:false}
+      email: ${BOOTSTRAP_ADMIN_EMAIL:}
+      password: ${BOOTSTRAP_ADMIN_PASSWORD:}

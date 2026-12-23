@@ -7,5 +7,10 @@ logging:
   level:
     com.nakshatra: DEBUG
 app:
-  refresh-token:
-    cookie-secure: false
+  auth:
+    csrf-allowed-origins: ${APP_CSRF_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+server:
+  servlet:
+    session:
+      cookie:
+        secure: false

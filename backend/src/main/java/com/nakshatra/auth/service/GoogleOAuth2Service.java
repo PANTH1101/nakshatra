@@ -1,6 +1,6 @@
 package com.nakshatra.auth.service;
 
-import com.nakshatra.auth.dto.OAuth2LoginResponse;
+import com.nakshatra.auth.dto.LoginResponse;
 import com.nakshatra.auth.entity.AuthProvider;
 import com.nakshatra.auth.entity.OAuthFlowType;
 import com.nakshatra.auth.entity.OAuthTransaction;
@@ -45,8 +45,6 @@ public class GoogleOAuth2Service {
     private final UserExternalIdentityRepository externalIdentityRepository;
     private final OAuthTransactionService oauthTransactionService;
     private final GoogleOAuthClient googleOAuthClient;
-    private final JwtService jwtService;
-    private final RefreshTokenService refreshTokenService;
     private final PasswordEncoder passwordEncoder;
     private final TransactionTemplate transactionTemplate;
     private final String clientId;
@@ -59,8 +57,6 @@ public class GoogleOAuth2Service {
             UserExternalIdentityRepository externalIdentityRepository,
             OAuthTransactionService oauthTransactionService,
             GoogleOAuthClient googleOAuthClient,
-            JwtService jwtService,
-            RefreshTokenService refreshTokenService,
             PasswordEncoder passwordEncoder,
             TransactionTemplate transactionTemplate,
             @Value("${app.oauth2.google.client-id:}") String clientId,
@@ -73,9 +69,6 @@ public class GoogleOAuth2Service {
         this.oauthTransactionService = Objects.requireNonNull(
                 oauthTransactionService, "oauthTransactionService must not be null");
         this.googleOAuthClient = Objects.requireNonNull(googleOAuthClient, "googleOAuthClient must not be null");
-        this.jwtService = Objects.requireNonNull(jwtService, "jwtService must not be null");
-        this.refreshTokenService = Objects.requireNonNull(
-                refreshTokenService, "refreshTokenService must not be null");
         this.passwordEncoder = Objects.requireNonNull(passwordEncoder, "passwordEncoder must not be null");
         this.transactionTemplate = Objects.requireNonNull(
                 transactionTemplate, "transactionTemplate must not be null");
@@ -88,8 +81,6 @@ public class GoogleOAuth2Service {
     public record StartResult(String authorizationUrl, String browserBindingToken) {
     }
 
-    public record CallbackResult(OAuth2LoginResponse loginResponse, String rawRefreshToken) {
-    }
 
     public StartResult startLogin(Role role) {
         if (role != Role.APPLICANT && role != Role.RECRUITER) {
@@ -98,7 +89,7 @@ public class GoogleOAuth2Service {
         return createTransaction(OAuthFlowType.LOGIN, role, null);
     }
 
-    public CallbackResult handleCallback(String code, String state, String error, String browserBindingToken) {
+    public LoginResponse handleCallback(String code, String state, String error, String browserBindingToken) {
         if (error != null && !error.isBlank()) {
             throw new UnauthorizedException(OAUTH_FAILED_MESSAGE);
         }
@@ -129,7 +120,7 @@ public class GoogleOAuth2Service {
         }
     }
 
-    private CallbackResult completeGoogleLogin(Role selectedRole, String googleSubject, String normalizedEmail) {
+    private LoginResponse completeGoogleLogin(Role selectedRole, String googleSubject, String normalizedEmail) {
         var existingIdentity = externalIdentityRepository.findByProviderAndProviderSubject(
                 AuthProvider.GOOGLE, googleSubject);
 
@@ -138,7 +129,7 @@ public class GoogleOAuth2Service {
         if (existingIdentity.isPresent()) {
             user = userRepository.findByIdForUpdate(existingIdentity.get().getUser().getId())
                     .orElseThrow(() -> new UnauthorizedException(OAUTH_FAILED_MESSAGE));
-            if (user.getStatus() != UserStatus.ACTIVE) {
+            if (user.getStatus() != UserStatus.ACTIVE || user.getEmailVerifiedAt() == null) {
                 throw new UnauthorizedException(OAUTH_FAILED_MESSAGE);
             }
             isNewUser = false;
@@ -157,11 +148,7 @@ public class GoogleOAuth2Service {
             log.info("Registered Google user {} with role {}", user.getId(), selectedRole);
         }
 
-        String accessToken = jwtService.generateAccessToken(user);
-        String rawRefreshToken = refreshTokenService.issueForLogin(user);
-        var loginResponse = new OAuth2LoginResponse(
-                accessToken, "Bearer", jwtService.getExpirationSeconds(), isNewUser);
-        return new CallbackResult(loginResponse, rawRefreshToken);
+        return LoginResponse.from(user, isNewUser);
     }
 
     public StartResult startLinking(UUID authenticatedUserId, String currentPassword) {

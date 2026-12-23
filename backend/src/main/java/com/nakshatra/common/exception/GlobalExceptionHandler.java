@@ -15,6 +15,11 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @RestControllerAdvice
@@ -24,6 +29,10 @@ public class GlobalExceptionHandler {
     ResponseEntity<ApiResponse<Void>> notFound(ResourceNotFoundException exception) { return response(HttpStatus.NOT_FOUND, exception.getMessage(), List.of()); }
     @ExceptionHandler(InvalidRequestException.class)
     ResponseEntity<ApiResponse<Void>> invalidRequest(InvalidRequestException exception) { return response(HttpStatus.BAD_REQUEST, exception.getMessage(), List.of()); }
+    @ExceptionHandler(ConflictException.class)
+    ResponseEntity<ApiResponse<Void>> conflict(ConflictException exception) {
+        return response(HttpStatus.CONFLICT, exception.getMessage(), List.of());
+    }
     @ExceptionHandler(UnauthorizedException.class)
     ResponseEntity<ApiResponse<Void>> unauthorized(UnauthorizedException exception) { return response(HttpStatus.UNAUTHORIZED, exception.getMessage(), List.of()); }
     @ExceptionHandler(AccessDeniedException.class)
@@ -44,6 +53,26 @@ public class GlobalExceptionHandler {
     ResponseEntity<ApiResponse<Void>> malformedJson(HttpMessageNotReadableException exception) { return response(HttpStatus.BAD_REQUEST, "Malformed JSON request", List.of()); }
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     ResponseEntity<ApiResponse<Void>> methodNotSupported(HttpRequestMethodNotSupportedException exception) { return response(HttpStatus.METHOD_NOT_ALLOWED, "HTTP method is not supported", List.of()); }
+    @ExceptionHandler(NoResourceFoundException.class)
+    ResponseEntity<ApiResponse<Void>> missingRoute(NoResourceFoundException exception) {
+        return response(HttpStatus.NOT_FOUND, "Resource not found", List.of());
+    }
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    ResponseEntity<ApiResponse<Void>> uploadTooLarge() {
+        return response(HttpStatus.PAYLOAD_TOO_LARGE, "Upload exceeds the maximum size", List.of());
+    }
+    @ExceptionHandler(MultipartException.class)
+    ResponseEntity<ApiResponse<Void>> malformedUpload() {
+        return response(HttpStatus.BAD_REQUEST, "Malformed multipart upload", List.of());
+    }
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    ResponseEntity<ApiResponse<Void>> missingUploadPart() {
+        return response(HttpStatus.BAD_REQUEST, "Required upload part missing", List.of());
+    }
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    ResponseEntity<ApiResponse<Void>> unsupportedMediaType() {
+        return response(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Unsupported request content type", List.of());
+    }
     @ExceptionHandler(Exception.class)
     ResponseEntity<ApiResponse<Void>> unexpected(Exception exception) {
         log.error("Unhandled request failure", exception);

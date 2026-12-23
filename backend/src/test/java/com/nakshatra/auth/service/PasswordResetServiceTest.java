@@ -133,6 +133,7 @@ class PasswordResetServiceTest {
 
         assertThat(passwordEncoder.matches("N3wS3cur3P@ss!", user.getPasswordHash())).isTrue();
         assertThat(token.getUsedAt()).isNotNull();
+        assertThat(user.getSessionVersion()).isEqualTo(1L);
         assertThat(activeRefresh.getRevokedAt()).isNotNull();
         verify(userRepository).saveAndFlush(user);
         verify(refreshTokenRepository).saveAllAndFlush(List.of(activeRefresh));

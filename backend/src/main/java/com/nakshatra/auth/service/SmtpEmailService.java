@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 
@@ -91,8 +92,9 @@ public class SmtpEmailService implements EmailService {
             helper.setText(body, false);
             mailSender.send(message);
             log.info(successLogMessage);
-        } catch (MessagingException | UnsupportedEncodingException exception) {
-            throw new IllegalStateException(errorMessage, exception);
+        } catch (MailException | MessagingException | UnsupportedEncodingException exception) {
+            log.error("SMTP email delivery failed ({})", exception.getClass().getSimpleName());
+            throw new IllegalStateException(errorMessage);
         }
     }
 }
