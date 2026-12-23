@@ -17,6 +17,10 @@ logging:
   level:
     root: WARN
 app:
+  resume:
+    parsing:
+      provider: fixture
+      worker-enabled: false
   oauth2:
     google:
       client-id: test-google-client-id
