@@ -20,5 +20,44 @@ target/
 *.iws
 *.ipr
 
-# Agent task artifacts (workflow diagnostic reports, internal tooling)
-.agents/tasks/
+
+# Local documentation, benchmarks and development tooling
+/docs/
+/benchmarks/
+/SAFARI_SESSION_FIX.md
+.kiro/
+.agents/
+.agent/
+.codex/
+.claude/
+.cursor/
+.windsurf/
+.gemini/
+.antigravity/
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+*.prompt.local.md
+*.transcript
+*.transcript.jsonl
+
+# Dependency caches and generated frontend output
+node_modules/
+dist/
+coverage/
+.vite/
+
+# Private keys, temporary files and OS metadata
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+id_rsa
+id_ed25519
+*.tmp
+*.swp
+*.swo
+*~
+Thumbs.db
+Desktop.ini
