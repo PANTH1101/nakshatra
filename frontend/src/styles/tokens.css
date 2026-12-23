@@ -1,0 +1,152 @@
+/*
+ * Nakshatra Design Tokens
+ * Pure Monochrome + Bright White + Editorial Minimalism
+ * Light mode (#FFFFFF) is the permanent default. Dark mode tokens are prepared under
+ * [data-theme="dark"] without affecting the default experience.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Core Monochrome Palette */
+  --color-background: #ffffff;
+  --color-surface: #ffffff;
+  --color-surface-secondary: #f7f7f7;
+
+  --color-text-primary: #111111;
+  --color-text-secondary: #777777;
+  --color-text-muted: #999999;
+  --color-text-inverse: #ffffff;
+
+  --color-border: #eaeaea;
+  --color-border-strong: #dadada;
+
+  --color-button-primary: #111111;
+  --color-button-primary-text: #ffffff;
+  --color-button-hover: #333333;
+
+  --color-interactive-hover: #f2f2f2;
+  --color-overlay: rgba(17, 17, 17, 0.36);
+
+  /* Semantic Status (used sparingly for accessibility & status clarity) */
+  --color-success-text: #1f5132;
+  --color-success-bg: #f2f7f4;
+  --color-success-border: #d2e3d8;
+
+  --color-warning-text: #6e4a10;
+  --color-warning-bg: #faf6ee;
+  --color-warning-border: #e8dec8;
+
+  --color-danger-text: #991b1b;
+  --color-danger-bg: #fdf2f2;
+  --color-danger-border: #f2d0d0;
+
+  --color-info-text: #333333;
+  --color-info-bg: #f7f7f7;
+  --color-info-border: #eaeaea;
+
+  /* Typography */
+  --font-serif: "Instrument Serif", "DM Serif Display", Georgia, "Times New Roman", serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.875rem;
+  --text-3xl: 2.5rem;
+  --text-4xl: 3.5rem;
+
+  --leading-tight: 1.1;
+  --leading-snug: 1.3;
+  --leading-normal: 1.6;
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+
+  --tracking-tight: -0.025em;
+  --tracking-normal: 0;
+  --tracking-wide: 0.08em;
+
+  /* Spacing (4px / 8px grid) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-20: 5rem;
+
+  /* Radii (restrained) */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-pill: 9999px;
+
+  /* Shadows (very subtle, only when necessary) */
+  --shadow-xs: 0 1px 2px rgba(17, 17, 17, 0.04);
+  --shadow-sm: 0 2px 6px rgba(17, 17, 17, 0.06);
+  --shadow-md: 0 8px 24px rgba(17, 17, 17, 0.08);
+  --shadow-lg: 0 16px 40px rgba(17, 17, 17, 0.12);
+
+  /* Focus & Motion */
+  --focus-ring: 0 0 0 3px rgba(17, 17, 17, 0.15);
+  --transition-fast: 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --transition-base: 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Layout Dimensions */
+  --topbar-height: 64px;
+  --sidebar-width: 232px;
+  --container-max: 1160px;
+  --workspace-max: 1240px;
+}
+
+/* Prepared dark mode tokens (inactive unless [data-theme="dark"] is applied) */
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-background: #0f0f0f;
+  --color-surface: #161616;
+  --color-surface-secondary: #1e1e1e;
+
+  --color-text-primary: #f5f5f5;
+  --color-text-secondary: #a3a3a3;
+  --color-text-muted: #737373;
+  --color-text-inverse: #111111;
+
+  --color-border: #2a2a2a;
+  --color-border-strong: #3a3a3a;
+
+  --color-button-primary: #f5f5f5;
+  --color-button-primary-text: #111111;
+  --color-button-hover: #d4d4d4;
+
+  --color-interactive-hover: #242424;
+  --color-overlay: rgba(0, 0, 0, 0.65);
+
+  --color-success-text: #86c99b;
+  --color-success-bg: rgba(31, 81, 50, 0.25);
+  --color-success-border: rgba(134, 201, 155, 0.25);
+
+  --color-warning-text: #e0b366;
+  --color-warning-bg: rgba(110, 74, 16, 0.25);
+  --color-warning-border: rgba(224, 179, 102, 0.25);
+
+  --color-danger-text: #f08c8c;
+  --color-danger-bg: rgba(153, 27, 27, 0.25);
+  --color-danger-border: rgba(240, 140, 140, 0.25);
+
+  --color-info-text: #d4d4d4;
+  --color-info-bg: #1e1e1e;
+  --color-info-border: #2a2a2a;
+
+  --focus-ring: 0 0 0 3px rgba(245, 245, 245, 0.2);
+}

@@ -1,0 +1,88 @@
+.nk-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  font-family: var(--font-sans);
+  font-weight: var(--weight-medium);
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast),
+    color var(--transition-fast), transform var(--transition-fast);
+}
+
+.nk-btn:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+.nk-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Sizes */
+.nk-btn--sm {
+  height: 34px;
+  padding-inline: var(--space-3);
+  font-size: var(--text-xs);
+}
+
+.nk-btn--md {
+  height: 40px;
+  padding-inline: var(--space-5);
+  font-size: var(--text-sm);
+}
+
+.nk-btn--lg {
+  height: 46px;
+  padding-inline: var(--space-6);
+  font-size: var(--text-sm);
+}
+
+.nk-btn--full {
+  width: 100%;
+}
+
+/* Variants */
+.nk-btn--primary {
+  background-color: var(--color-button-primary);
+  color: var(--color-button-primary-text);
+}
+
+.nk-btn--primary:hover:not(:disabled) {
+  background-color: var(--color-button-hover);
+}
+
+.nk-btn--secondary {
+  background-color: var(--color-surface);
+  color: var(--color-text-primary);
+  border-color: var(--color-border-strong);
+}
+
+.nk-btn--secondary:hover:not(:disabled) {
+  background-color: var(--color-interactive-hover);
+  border-color: var(--color-text-muted);
+}
+
+.nk-btn--ghost {
+  background-color: transparent;
+  color: var(--color-text-secondary);
+}
+
+.nk-btn--ghost:hover:not(:disabled) {
+  background-color: var(--color-interactive-hover);
+  color: var(--color-text-primary);
+}
+
+.nk-btn--danger {
+  background-color: var(--color-danger-text);
+  color: var(--color-button-primary-text);
+}
+
+.nk-btn--danger:hover:not(:disabled) {
+  filter: brightness(0.9);
+}

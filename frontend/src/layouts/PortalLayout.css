@@ -1,0 +1,231 @@
+.nk-portal {
+  min-height: 100vh;
+  display: flex;
+  background-color: var(--color-background);
+}
+
+.nk-portal__sidebar {
+  width: var(--sidebar-width);
+  flex-shrink: 0;
+  background-color: var(--color-surface-secondary);
+  border-right: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+}
+
+.nk-portal__sidebar-header {
+  height: var(--topbar-height);
+  padding-inline: var(--space-5);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.nk-portal__portal-tag {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+  background-color: var(--color-surface-secondary);
+  border: 1px solid var(--color-border);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+}
+
+.nk-portal__nav {
+  flex: 1;
+  padding: var(--space-4) var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  overflow-y: auto;
+}
+
+.nk-portal__nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nk-portal__nav-heading {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: var(--weight-medium);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wide);
+  color: var(--color-text-muted);
+  padding: var(--space-1) var(--space-3) var(--space-2);
+}
+
+.nk-portal__nav-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 38px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+  color: var(--color-text-secondary);
+  text-decoration: none;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.nk-portal__nav-link:hover {
+  background-color: var(--color-interactive-hover);
+  color: var(--color-text-primary);
+  text-decoration: none;
+}
+
+.nk-portal__nav-link--active {
+  background-color: var(--color-surface);
+  color: var(--color-text-primary);
+  font-weight: var(--weight-medium);
+  border: 1px solid var(--color-border);
+}
+
+.nk-portal__sidebar-footer {
+  padding: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.nk-portal__sidebar-footer a {
+  text-decoration: none;
+}
+
+.nk-portal__main-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.nk-portal__topbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  height: var(--topbar-height);
+  padding-inline: var(--space-8);
+  background-color: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.nk-portal__topbar-left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.nk-portal__menu-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.nk-portal__close-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-md);
+  border: none;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.nk-portal__title {
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-primary);
+}
+
+.nk-portal__content {
+  flex: 1;
+  width: 100%;
+  margin: 0 auto;
+}
+
+/* Portal-specific workflow proportions */
+.nk-portal--applicant .nk-portal__content {
+  max-width: 1040px;
+  padding: var(--space-10) var(--space-8);
+}
+
+.nk-portal--recruiter .nk-portal__content {
+  max-width: 1240px;
+  padding: var(--space-8) var(--space-8);
+}
+
+.nk-portal--admin .nk-portal__content {
+  max-width: 1320px;
+  padding: var(--space-6) var(--space-6);
+}
+
+.nk-portal--admin .nk-portal__nav-link {
+  min-height: 34px;
+  font-size: var(--text-xs);
+}
+
+.nk-portal__backdrop {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  .nk-portal__menu-btn,
+  .nk-portal__close-btn {
+    display: inline-flex;
+  }
+
+  .nk-portal__sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 200;
+    transform: translateX(-100%);
+    transition: transform var(--transition-base);
+    box-shadow: var(--shadow-lg);
+  }
+
+  .nk-portal__sidebar--open {
+    transform: translateX(0);
+  }
+
+  .nk-portal__backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 150;
+    background-color: var(--color-overlay);
+  }
+
+  .nk-portal__topbar {
+    padding-inline: var(--space-4);
+  }
+
+  .nk-portal--applicant .nk-portal__content,
+  .nk-portal--recruiter .nk-portal__content,
+  .nk-portal--admin .nk-portal__content {
+    padding: var(--space-6) var(--space-4);
+  }
+}

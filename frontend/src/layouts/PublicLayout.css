@@ -1,0 +1,122 @@
+.nk-public-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--color-background);
+}
+
+.nk-public-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  height: var(--topbar-height);
+  background-color: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.nk-public-header__inner {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+}
+
+.nk-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-serif);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-regular);
+  letter-spacing: -0.02em;
+  color: var(--color-text-primary);
+  text-decoration: none;
+}
+
+.nk-brand:hover {
+  text-decoration: none;
+}
+
+.nk-brand__mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-button-primary);
+  color: var(--color-button-primary-text);
+}
+
+.nk-public-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.nk-public-nav__link {
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+  color: var(--color-text-secondary);
+  text-decoration: none;
+  transition: color var(--transition-fast);
+}
+
+.nk-public-nav__link:hover,
+.nk-public-nav__link--active {
+  color: var(--color-text-primary);
+  text-decoration: none;
+}
+
+.nk-public-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.nk-public-actions a {
+  text-decoration: none;
+}
+
+.nk-public-main {
+  flex: 1;
+}
+
+.nk-public-footer {
+  border-top: 1px solid var(--color-border);
+  padding-block: var(--space-8);
+}
+
+.nk-public-footer__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.nk-public-footer__links {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.nk-public-footer__links a {
+  color: var(--color-text-secondary);
+  text-decoration: none;
+}
+
+.nk-public-footer__links a:hover {
+  color: var(--color-text-primary);
+}
+
+@media (max-width: 767px) {
+  .nk-public-nav {
+    display: none;
+  }
+}

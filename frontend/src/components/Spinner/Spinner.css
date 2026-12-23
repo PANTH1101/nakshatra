@@ -1,0 +1,30 @@
+.nk-spinner {
+  display: inline-block;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: nk-spin 0.65s linear infinite;
+  flex-shrink: 0;
+}
+
+.nk-spinner--sm {
+  width: 14px;
+  height: 14px;
+}
+
+.nk-spinner--md {
+  width: 18px;
+  height: 18px;
+}
+
+.nk-spinner--lg {
+  width: 28px;
+  height: 28px;
+  border-width: 2.5px;
+}
+
+@keyframes nk-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
