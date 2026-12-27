@@ -18,14 +18,29 @@ function SectionNavigation() {
   const [current, setCurrent] = useState("personal");
   useEffect(() => {
     const blocks = sections.map(([id]) => document.getElementById(id));
+    // Match the scroll padding of the page and the margin of each section anchor.
+    function sectionOffset() {
+      const padding = Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+      const margin = Number.parseFloat(getComputedStyle(blocks[0]).scrollMarginTop) || 0;
+      return Math.ceil(padding + margin) + 1;
+    }
+    let top = sectionOffset();
     function track() {
       const atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
-      const active = blocks.findLast((block) => block.getBoundingClientRect().top <= 260);
+      const active = blocks.findLast((block) => block.getBoundingClientRect().top <= top);
       setCurrent(atEnd ? "projects" : active?.id ?? "personal");
+    }
+    function resize() {
+      top = sectionOffset();
+      track();
     }
     track();
     window.addEventListener("scroll", track, { passive: true });
-    return () => window.removeEventListener("scroll", track);
+    window.addEventListener("resize", resize);
+    return () => {
+      window.removeEventListener("scroll", track);
+      window.removeEventListener("resize", resize);
+    };
   }, []);
   return (
     <nav aria-label="Profile sections">
@@ -33,10 +48,12 @@ function SectionNavigation() {
         <a key={id} href={"#" + id} aria-current={current === id ? "location" : undefined}>{label}</a>
       ))}
       <label className="profile-jump">
-        <select aria-label="Jump to section" value="" onChange={(event) => {
-          document.getElementById(event.target.value)?.scrollIntoView();
+        <span>Jump to section</span>
+        <select aria-label="Jump to section" value={current} onChange={(event) => {
+          const section = document.getElementById(event.target.value);
+          section?.focus({ preventScroll: true });
+          section?.scrollIntoView();
         }}>
-          <option value="" disabled>Jump to section</option>
           {sections.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select>
         <ChevronDown {...icon} />
@@ -55,16 +72,21 @@ function Completion({ value, retry }) {
   const next = { fullName: "your full name", location: "your location", skills: "a skill" }[value.missing[0]];
   return (
     <div className="profile-progress">
-      <div><span>Profile completion</span><strong>{value.percentage}%</strong></div>
-      <progress aria-label="Profile completion" max="100" value={value.percentage} />
-      <p>{next ? "Add " + next + " to improve your profile." : "All profile essentials complete."}</p>
+      <div className="profile-meter" role="progressbar" aria-label="Profile completion"
+        aria-valuenow={value.percentage} style={{ "--progress": value.percentage + "%" }}>
+        <strong>{value.percentage}%</strong>
+      </div>
+      <div>
+        <strong>Profile completion</strong>
+        <p>{next ? "Add " + next + " to improve your profile." : "All profile essentials complete."}</p>
+      </div>
     </div>
   );
 }
 
 function Section({ id, title, hint, children }) {
   return (
-    <section className="profile-section" id={id} aria-labelledby={id + "-title"}>
+    <section className="profile-section" tabIndex={-1} id={id} aria-labelledby={id + "-title"}>
       <div>
         <h2 id={id + "-title"}>{title}</h2>
         <p>{hint}</p>
@@ -161,8 +183,8 @@ function Collection({ group, profile }) {
 function ProfileEditor({ userId }) {
   const profile = useProfile();
   const { draft, phase, message, errors, edit, saving, dirty } = profile;
-  const [autofill, setAutofill] = useState(false);
   const location = useLocation();
+  const [autofill, setAutofill] = useState(location.state?.openAutofill === true);
   const [imported, setImported] = useState(location.state?.profileImported === true);
   if (!draft) return (
     <div className="profile nk-stack">
@@ -188,24 +210,8 @@ function ProfileEditor({ userId }) {
         <header className="profile-heading">
           <div>
             <h1>My Profile</h1>
-            <p>Manage your personal details and professional background.</p>
+            <p>Manage your personal details, skills and experience.</p>
           </div>
-          <Completion value={profile.completion} retry={profile.refreshCompletion} />
-        </header>
-        {imported && <Alert variant="success" onClose={() => setImported(false)}>Selected resume details were added to your profile.</Alert>}
-        <section className="profile-autofill" aria-labelledby="profile-autofill-title">
-          <div>
-            <h2 id="profile-autofill-title">Start with your resume</h2>
-            <p>{populated ? "Review updated information from a resume and choose what to import."
-              : "Use a PDF or DOCX resume to fill in your profile faster. You choose what gets saved."}</p>
-            {dirty && <p id="autofill-edit-warning">Save your manual edits or undo them to use Autofill.</p>}
-          </div>
-          <Button variant={profile.completion?.percentage === 100 ? "secondary" : "primary"}
-            disabled={saving || dirty} aria-describedby={dirty ? "autofill-edit-warning" : undefined}
-            onClick={() => setAutofill(true)}><Sparkles {...icon} /> Autofill Profile with AI</Button>
-        </section>
-        <div className="profile-toolbar">
-          <SectionNavigation />
           <div className="profile-actions">
             <span role="status">{!dirty && <CircleCheck {...icon} />}{status}</span>
             <Button type="submit" disabled={!dirty} isLoading={saving}>
@@ -213,20 +219,38 @@ function ProfileEditor({ userId }) {
             </Button>
           </div>
           {message && <Alert variant="danger">{message}</Alert>}
+        </header>
+        {imported && <Alert variant="success" onClose={() => setImported(false)}>Selected resume details were added to your profile.</Alert>}
+        <section className="profile-autofill" aria-labelledby="profile-autofill-title">
+          <img src="/images/profile-import.webp" alt="" width="540" height="360" />
+          <div>
+            <h2 id="profile-autofill-title">{populated ? "Update from a resume" : "Start with your resume"}</h2>
+            <p>{populated ? "Review updated information from a resume and choose what to import."
+              : "Use a PDF or DOCX resume to fill in your profile faster. You choose what gets saved."}</p>
+            {dirty && <p id="autofill-edit-warning">Save your manual edits or undo them to use Autofill.</p>}
+          </div>
+          <Button variant="primary" disabled={saving || dirty} aria-describedby={dirty ? "autofill-edit-warning" : undefined}
+            onClick={() => setAutofill(true)}><Sparkles {...icon} /> Autofill Profile with AI</Button>
+        </section>
+        <div className="profile-editor">
+          <div className="profile-rail">
+            <Completion value={profile.completion} retry={profile.refreshCompletion} />
+            <SectionNavigation />
+          </div>
+          <fieldset disabled={saving}>
+            <Section id="personal" title="Personal information" hint="Introduce yourself and tell employers what you do.">
+              <Fields fields={personal} {...common} />
+            </Section>
+            <Section id="location" title="Location" hint="Where are you based?">
+              <Fields fields={locationFields} {...common} />
+            </Section>
+            <Section id="links" title="Professional links" hint="Connect your public profiles and portfolio.">
+              <Fields fields={links} {...common} />
+            </Section>
+            <Skills profile={profile} />
+            {collections.map((group) => <Collection key={group.key} group={group} profile={profile} />)}
+          </fieldset>
         </div>
-        <fieldset disabled={saving}>
-          <Section id="personal" title="Personal information" hint="Introduce yourself and tell employers what you do.">
-            <Fields fields={personal} {...common} />
-          </Section>
-          <Section id="location" title="Location" hint="Where are you based?">
-            <Fields fields={locationFields} {...common} />
-          </Section>
-          <Section id="links" title="Professional links" hint="Connect your public profiles and portfolio.">
-            <Fields fields={links} {...common} />
-          </Section>
-          <Skills profile={profile} />
-          {collections.map((group) => <Collection key={group.key} group={group} profile={profile} />)}
-        </fieldset>
       </form>
       {autofill && <AutofillSource userId={userId} close={() => setAutofill(false)} />}
     </>

@@ -81,6 +81,7 @@ it("initializes only after a 404 and loads exactly once under StrictMode", async
   const read = vi.fn().mockReturnValueOnce(first.promise).mockReturnValue(blank);
   const { calls } = mount({ read, initialize: () => creation.promise });
   await screen.findByText("Loading your profile…");
+  await waitFor(() => expect(read).toHaveBeenCalledOnce());
   first.reject({ response: { status: 404 } });
   await screen.findByText("Setting up your profile…");
   creation.resolve();
@@ -96,6 +97,7 @@ it("saves a full replacement without ownership fields and refreshes completion a
     .mockReturnValue({ percentage: 100, missing: [] });
   mount({ read: () => ({ ...complete, userId: "ignored" }), write, progress });
   await screen.findByText("67%");
+  expect(screen.getByRole("progressbar", { name: "Profile completion" })).toHaveAttribute("aria-valuenow", "67");
   change("Full name", "Edited");
   click("Save changes");
   await screen.findByText("Saving…");
@@ -104,6 +106,7 @@ it("saves a full replacement without ownership fields and refreshes completion a
   expect(write).toHaveBeenCalledWith({ ...complete, fullName: "Edited" });
   save.resolve(write.mock.calls[0][0]);
   await screen.findByText("100%");
+  expect(screen.getByRole("progressbar", { name: "Profile completion" })).toHaveAttribute("aria-valuenow", "100");
   expect(screen.getByText("Changes saved")).toBeVisible();
 });
 

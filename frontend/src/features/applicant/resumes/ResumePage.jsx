@@ -8,7 +8,8 @@ import { deleteResume, downloadResumeVersion, getResume, saveDownload, setDefaul
   uploadResume, uploadResumeVersion } from "./resumeApi.js";
 import { validateResumeDisplayName, validateResumeFile, withResumeType } from "./resumeFiles.js";
 import { ResumeUploadDialog } from "./ResumeUploadDialog.jsx";
-import { ResumeRow, VersionHistory } from "./ResumeRows.jsx";
+import { VersionHistory } from "./ResumeRows.jsx";
+import { ResumeLibraryList } from "./ResumeLibraryList.jsx";
 import { useResumeLibrary } from "./useResumeLibrary.js";
 import { extractionUrl, rememberedJob } from "./parsing/parsingModel.js";
 import "./ResumePage.css";
@@ -169,14 +170,13 @@ function ResumeLibrary({ userId }) {
     });
   }
 
-  const preferred = rows?.find((row) => row.preferred);
   const upload = () => action("upload");
   return (
     <div className="resume-page">
       <header className="resume-header">
         <div>
           <h1>My Resumes</h1>
-          <p>Keep your resumes, manage versions, and choose a default for future applications.</p>
+          <p>Manage your files, track versions and choose a default resume.</p>
         </div>
         <Button onClick={upload} disabled={!rows || busy}><Plus size={16} aria-hidden="true" /> Upload resume</Button>
       </header>
@@ -186,23 +186,11 @@ function ResumeLibrary({ userId }) {
         <Alert variant="danger" title="Could not load resumes">
           <p>{loadError}</p><Button variant="secondary" size="sm" onClick={reload}>Retry</Button>
         </Alert>
-      ) : !rows ? <LoadingResumes /> : (
-        <>
-          <dl className="resume-summary">
-            <div><dt>Total resumes</dt><dd>{rows.length}</dd></div>
-            <div><dt>Default resume</dt><dd>{preferred?.displayName ?? "No default selected"}</dd></div>
-          </dl>
-          <section aria-labelledby="resume-list-heading">
-            <h2 id="resume-list-heading">Uploaded resumes</h2>
-            {busy && !dialog && <p className="resume-muted" role="status">Working…</p>}
-            {rows.length ? <ul className="resume-list">
-              {rows.map((resume) => <ResumeRow key={resume.id} resume={resume} busy={busy} action={action} retry={reload} />)}
-            </ul> : (
-              <EmptyState icon={FileText} title="No resumes yet"
-                description="Upload a PDF or DOCX to start your resume library." />
-            )}
-          </section>
-        </>
+      ) : !rows ? <LoadingResumes /> : rows.length ? (
+        <ResumeLibraryList rows={rows} busy={busy} action={action} retry={reload} />
+      ) : (
+        <EmptyState icon={FileText} title="No resumes yet"
+          description="Upload a PDF or DOCX to start your resume library." />
       )}
 
       {dialog?.type === "upload" && (

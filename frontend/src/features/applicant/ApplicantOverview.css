@@ -1,0 +1,123 @@
+.applicant-overview { --overview-gap: clamp(22px, 2.25vw, 32px); }
+.overview-welcome {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 48%;
+  align-items: center;
+  padding-block: 24px 36px;
+}
+.overview-welcome img {
+  width: 121%;
+  height: auto;
+  justify-self: end;
+  grid-area: 1 / 2;
+  filter: brightness(1.015);
+  pointer-events: none;
+}
+.overview-welcome > div { position: relative; z-index: 1; }
+.overview-welcome p, .overview-panels h2, .overview-panels section > a,
+.overview-progress li, .overview-resume > div, .overview-message {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.overview-welcome p {
+  color: var(--color-text-secondary);
+  font-size: .9375rem;
+  font-weight: 500;
+}
+.workspace-content .overview-welcome h1 {
+  margin-block: 16px 26px;
+  font-size: clamp(2.125rem, 3.45vw, 3.25rem);
+  letter-spacing: -.035em;
+  line-height: 1.08;
+  color: #080808;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.overview-welcome .nk-btn { gap: 10px; border-radius: 11px; min-height: 48px; }
+.overview-panels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+.overview-panels section {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+  padding: var(--overview-gap) var(--overview-gap) 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  box-shadow: var(--shadow-xs);
+  min-width: 0;
+}
+.overview-panels h2 {
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -.025em;
+}
+.overview-panels section > a {
+  justify-content: space-between;
+  border-top: 1px solid var(--color-border);
+  min-height: 58px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.overview-panels section > a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.overview-panels section > a:hover svg { transform: translateX(3px); }
+.overview-progress {
+  display: flex;
+  gap: clamp(20px, 3vw, 48px);
+  align-items: center;
+  flex-wrap: wrap;
+}
+.overview-ring {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  position: relative;
+  isolation: isolate;
+  width: 116px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: conic-gradient(#151515 var(--completion), #ebebed 0);
+}
+.overview-ring::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 9px;
+  border-radius: 50%;
+  background: white;
+}
+.overview-ring strong { font-size: 1.75rem; line-height: 1.2; letter-spacing: -.035em; }
+.overview-ring span { color: var(--color-text-secondary); font-size: .8125rem; }
+.overview-progress ul { padding: 0; margin: 0; list-style: none; }
+.overview-progress li { gap: 10px; font-size: .9375rem; }
+.overview-progress li + li { margin-top: 10px; }
+.overview-progress .lucide-check { background: #def0ae; padding: 3px; stroke-width: 3; border-radius: 50%; }
+.overview-progress .lucide-circle-dashed { color: var(--color-text-secondary); }
+.overview-resume > p { margin-bottom: 12px; color: var(--color-text-secondary); font-size: .9375rem; }
+.overview-resume > div {
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--color-surface-secondary);
+  gap: 14px;
+}
+.overview-resume svg { flex-shrink: 0; }
+.overview-resume strong { display: block; font-size: 1.0625rem; font-weight: 600; overflow-wrap: anywhere; }
+.overview-resume small { display: block; color: var(--color-text-secondary); font-size: .875rem; margin-top: 2px; }
+.overview-message { color: var(--color-text-secondary); flex-wrap: wrap; }
+@media (max-width: 719px) {
+  .overview-welcome { grid-template-columns: minmax(0, 1fr); padding-block: 12px 24px; }
+  .overview-welcome img { grid-area: 2 / 1; width: min(100%, 450px); margin-top: -10px; }
+  .workspace-content .overview-welcome h1 { font-size: 2.25rem; margin-block: 12px 18px; }
+  .overview-panels { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .overview-panels section { gap: 20px; }
+  .overview-ring { width: 102px; }
+}
+@media (forced-colors: active) {
+  .overview-ring { border: 2px solid CanvasText; }
+}

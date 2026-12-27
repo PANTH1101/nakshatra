@@ -57,6 +57,7 @@ function setup(options = {}) {
 }
 
 const click = (name) => fireEvent.click(screen.getByRole("button", { name, exact: true }));
+const moreActions = () => fireEvent.click(screen.getByRole("button", { name: /More actions for/ }));
 const ready = () => screen.findByRole("heading", { name: base.displayName });
 const upload = async () => {
   await screen.findByText("No resumes yet");
@@ -136,13 +137,14 @@ it("shows previous versions and sends a new version without a display name", asy
     },
   });
   await ready();
+  moreActions();
   click("Upload new version");
   select(new File(["bytes"], "resume.docx", { type: docx.contentType }));
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Upload new version" }));
   expect(await screen.findByText("Uploading…")).toBeInTheDocument();
   write.resolve(docx);
   await screen.findByText("2 versions");
-  click("Version history");
+  click("Version history, 2 versions");
   expect(screen.getByRole("button", { name: "Download version 1" })).toBeVisible();
   expect(screen.getByRole("button", { name: "Download version 2" })).toBeVisible();
 });
@@ -158,7 +160,7 @@ it("downloads an older binary version with its UTF-8 attachment filename", async
     return { raw: blob, headers: { "content-disposition": "attachment; filename*=UTF-8''R%C3%A9sum%C3%A9.pdf" } };
   } });
   await ready();
-  click("Version history");
+  click("Version history, 2 versions");
   click("Download version 1");
   await waitFor(() => expect(name).toBe("Résumé.pdf"));
   expect(create).toHaveBeenCalledWith(blob);
@@ -168,6 +170,7 @@ it("updates the default only after the server confirms", async () => {
   const write = Promise.withResolvers();
   setup({ ["put " + path + "/first/default"]: () => write.promise });
   await ready();
+  moreActions();
   click("Set as default");
   expect(screen.getByText("No default selected")).toBeVisible();
   write.resolve();
@@ -183,9 +186,11 @@ it("asks for confirmation and keeps a failed deletion available for retry", asyn
     ["get " + path + "/first"]: () => ({ resume: { ...base, deletionPending: write.mock.calls.length > 0 }, versions: [pdf] }),
   });
   await ready();
+  moreActions();
   click("Delete");
   click("Cancel");
   expect(write).not.toHaveBeenCalled();
+  moreActions();
   click("Delete");
   click("Delete resume");
   await screen.findByText("Storage unavailable");
@@ -234,8 +239,78 @@ it("redirects on confirmed session expiry and does not replay a write", async ()
   const write = vi.fn(() => { throw httpError(401); });
   setup({ "get /api/v1/auth/me": session, ["put " + path + "/first/default"]: write });
   await ready();
+  moreActions();
   click("Set as default");
   await screen.findByText("Sign in required");
   expect(write).toHaveBeenCalledOnce();
   expect(screen.queryByText(base.displayName)).toBeNull();
+});
+
+it("searches original filenames across versions and sorts without reloading the library", async () => {
+  const other = { ...base, id: "alternate", displayName: "Academic CV", preferred: true };
+  const { calls } = setup({
+    ["get " + path]: () => ({ resumes: [base, other] }),
+    ["get " + path + "/alternate"]: () => ({ resume: other, versions: [{ ...pdf, originalFilename: "thesis.pdf" }] }),
+  });
+  await ready();
+  const headings = () => screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent);
+  const initial = [...calls];
+  const input = screen.getByRole("searchbox");
+  const sort = screen.getByRole("combobox", { name: "Sort resumes" });
+  fireEvent.change(sort, { target: { value: "name" } });
+  expect(headings()).toEqual([other.displayName, base.displayName]);
+  fireEvent.change(sort, { target: { value: "versions" } });
+  expect(headings()).toEqual([base.displayName, other.displayName]);
+  fireEvent.change(input, { target: { value: " RESUME.PDF " } });
+  expect(headings()).toEqual([base.displayName]);
+  expect(screen.getByRole("button", { name: "Download default" })).toBeVisible();
+  fireEvent.change(input, { target: { value: "not in library" } });
+  expect(screen.getByText(/No matching resumes/)).toBeVisible();
+  click("Clear search");
+  expect(input).toHaveFocus();
+  expect(headings()).toHaveLength(2);
+  expect(calls).toEqual(initial);
+});
+
+it("closes More actions on Escape or outside focus without changing any files", async () => {
+  const { calls } = setup();
+  await ready();
+  const trigger = screen.getByRole("button", { name: "More actions for " + base.displayName });
+  fireEvent.click(trigger);
+  expect(screen.getByRole("button", { name: "Delete" })).toBeVisible();
+  fireEvent.keyDown(screen.getByRole("button", { name: "Delete" }), { key: "Escape" });
+  expect(trigger).toHaveFocus();
+  expect(trigger).toHaveAttribute("aria-expanded", "false");
+  fireEvent.click(trigger);
+  act(() => screen.getByRole("searchbox").focus());
+  expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+  expect(calls.every((call) => call.startsWith("get "))).toBe(true);
+});
+
+it("keeps a default with missing details visible and recovers before offering download", async () => {
+  const preferred = { ...base, preferred: true };
+  const read = vi.fn().mockImplementationOnce(() => { throw httpError(503); })
+    .mockReturnValue({ resume: preferred, versions: [pdf] });
+  setup({ ["get " + path]: () => ({ resumes: [preferred] }), ["get " + path + "/first"]: read });
+  await ready();
+  expect(screen.queryByRole("button", { name: "Download default" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Extract with AI" })).toBeNull();
+  click("Retry details");
+  expect(await screen.findByRole("button", { name: "Download default" })).toBeEnabled();
+  expect(read).toHaveBeenCalledTimes(2);
+});
+
+it("downloads the current default version even when the search hides its row", async () => {
+  const preferred = { ...base, preferred: true };
+  const download = vi.fn(() => { throw httpError(503, "Download unavailable"); });
+  setup({
+    ["get " + path + "/first"]: () => ({ resume: preferred, versions: [docx, pdf] }),
+    ["get " + path + "/first/versions/v2/download"]: download,
+  });
+  await ready();
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "no match" } });
+  click("Download default");
+  await waitFor(() => expect(download).toHaveBeenCalledOnce());
+  expect(download.mock.calls[0][0].responseType).toBe("blob");
+  expect(await screen.findByRole("button", { name: "Download default" })).toBeEnabled();
 });

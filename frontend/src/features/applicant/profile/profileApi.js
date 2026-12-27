@@ -14,8 +14,8 @@ export async function updateProfile(profileData) {
   return (await apiClient.put(path, profileData)).data.data;
 }
 
-export async function getProfileCompletion() {
-  const progress = (await apiClient.get(path + "/completion")).data.data;
+export async function getProfileCompletion(signal) {
+  const progress = (await apiClient.get(path + "/completion", { signal })).data.data;
   if (!Number.isFinite(progress?.percentage) || !Array.isArray(progress.missing)) {
     throw new Error("Invalid profile completion response");
   }
