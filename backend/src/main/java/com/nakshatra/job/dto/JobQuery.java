@@ -16,7 +16,7 @@ public final class JobQuery {
     public record Pagination(int page, int size) {
         public int offset() { return page * size; }
 
-        static Pagination from(MultiValueMap<String, String> params) {
+        public static Pagination from(MultiValueMap<String, String> params) {
             return new Pagination(integer(params, "page", PaginationParameters.DEFAULT_PAGE, 0, 1000),
                     integer(params, "size", PaginationParameters.DEFAULT_SIZE, 1, PaginationParameters.MAX_SIZE));
         }

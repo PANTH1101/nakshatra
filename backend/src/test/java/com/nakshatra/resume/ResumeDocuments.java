@@ -9,12 +9,12 @@ import java.util.zip.ZipOutputStream;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 
-final class ResumeDocuments {
-    static final String DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+public final class ResumeDocuments {
+    public static final String DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
     private ResumeDocuments() {}
 
-    static byte[] pdf() throws IOException {
+    public static byte[] pdf() throws IOException {
         var output = new ByteArrayOutputStream();
         try (var document = new PDDocument()) {
             document.addPage(new PDPage());
@@ -23,7 +23,7 @@ final class ResumeDocuments {
         return output.toByteArray();
     }
 
-    static byte[] docx() throws IOException {
+    public static byte[] docx() throws IOException {
         return zip(Map.of(
                 "[Content_Types].xml", """
                     <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
@@ -45,7 +45,7 @@ final class ResumeDocuments {
                     """));
     }
 
-    static byte[] zip(Map<String, String> parts) throws IOException {
+    public static byte[] zip(Map<String, String> parts) throws IOException {
         var output = new ByteArrayOutputStream();
         try (var archive = new ZipOutputStream(output)) {
             for (var part : parts.entrySet()) {

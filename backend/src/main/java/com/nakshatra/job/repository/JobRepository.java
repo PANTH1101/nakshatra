@@ -62,6 +62,10 @@ public class JobRepository {
                 .getResultList().stream().findFirst();
     }
 
+    public Optional<Job> lockForSubmission(UUID id) {
+        return Optional.ofNullable(entityManager.find(Job.class, id, LockModeType.PESSIMISTIC_WRITE));
+    }
+
     public Optional<Job> findPublic(UUID id, OffsetDateTime asOf) {
         return entityManager.unwrap(Session.class)
                 .createNativeQuery("SELECT *" + SOURCE + PUBLIC + " AND id = :id", Job.class)
