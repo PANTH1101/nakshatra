@@ -1,104 +1,69 @@
-import { Link, NavLink, Outlet } from "react-router-dom";
-import { Asterisk } from "lucide-react";
+import { Link, Outlet, useLocation } from "react-router-dom";
 import { AUTH_STATUS } from "../app/authContextValue.js";
 import { useAuth } from "../app/useAuth.js";
 import { Alert, Button } from "../components/index.js";
 import { getPortalPathForRole } from "../utils/portal.js";
+import { NavigationMenu, Wordmark } from "./Navigation.jsx";
 import "./PublicLayout.css";
+
+function Sections() {
+  return (
+    <>
+      <Link to="/#applicants">For Applicants</Link>
+      <Link to="/#recruiters">For Recruiters</Link>
+      <Link to="/#about">About</Link>
+    </>
+  );
+}
 
 export function PublicLayout() {
   const { isAuthenticated, user, status, sessionError, retrySession } = useAuth();
   const portalPath = getPortalPathForRole(user?.role);
+  const checking = status === AUTH_STATUS.INITIALIZING;
+  const { pathname } = useLocation();
+  const accountAction = isAuthenticated
+    ? <Link className="nk-btn nk-btn--primary nk-btn--md" to={portalPath}>Open workspace</Link>
+    : <Link className="nk-btn nk-btn--primary nk-btn--md" to="/register">Get started</Link>;
 
   return (
-    <div className="nk-public-shell">
-      <header className="nk-public-header">
-        <div className="nk-container nk-public-header__inner">
-          <div className="nk-row" style={{ gap: "var(--space-8)" }}>
-            <Link to="/" className="nk-brand">
-              <span className="nk-brand__mark" aria-hidden="true">
-                <Asterisk size={14} strokeWidth={2.2} />
-              </span>
-              <span>Nakshatra</span>
-            </Link>
-
-            <nav className="nk-public-nav" aria-label="Public navigation">
-              <NavLink
-                to="/jobs"
-                className={({ isActive }) =>
-                  `nk-public-nav__link ${isActive ? "nk-public-nav__link--active" : ""}`.trim()
-                }
-              >
-                Open Roles
-              </NavLink>
-              <NavLink
-                to="/applicant"
-                className={({ isActive }) =>
-                  `nk-public-nav__link ${isActive ? "nk-public-nav__link--active" : ""}`.trim()
-                }
-              >
-                For Applicants
-              </NavLink>
-              <NavLink
-                to="/recruiter"
-                className={({ isActive }) =>
-                  `nk-public-nav__link ${isActive ? "nk-public-nav__link--active" : ""}`.trim()
-                }
-              >
-                For Recruiters
-              </NavLink>
-            </nav>
-          </div>
-
-          <div className="nk-public-actions">
-            {isAuthenticated ? (
-              <Link to={portalPath}>
-                <Button variant="primary" size="sm">
-                  Go to Portal
-                </Button>
-              </Link>
-            ) : (
-              <>
-                <Link to="/login">
-                  <Button variant="ghost" size="sm">
-                    Sign In
-                  </Button>
-                </Link>
-                <Link to="/register">
-                  <Button variant="primary" size="sm">
-                    Get Started
-                  </Button>
-                </Link>
-              </>
-            )}
+    <div className="public-shell">
+      <a className="nk-skip" href="#main">Skip to content</a>
+      <header className="site-header">
+        <div className="public-width site-header-inner">
+          <Wordmark />
+          <nav className="site-links" aria-label="Public navigation"><Sections /></nav>
+          <div className="site-actions">
+            {!checking && !isAuthenticated &&
+              <Link className="nk-btn nk-btn--secondary nk-btn--md" to="/login">Sign in</Link>}
+            {!checking && <div className="wide-action">{accountAction}</div>}
+            <NavigationMenu label="Navigation" breakpoint={1024}>
+              <nav className="drawer-links" aria-label="Public navigation">
+                <Sections />
+                {!checking && accountAction}
+              </nav>
+            </NavigationMenu>
           </div>
         </div>
       </header>
 
       {status === AUTH_STATUS.CHECK_FAILED && (
-        <div className="nk-container" style={{ paddingTop: "var(--space-4)" }}>
+        <div className="public-width session-notice">
           <Alert variant="warning">
-            <div className="nk-row" style={{ justifyContent: "space-between", width: "100%" }}>
-              <span>
-                {sessionError?.message ||
-                  "We couldn't verify your session. Your login may still be active."}
-              </span>
-              <Button variant="secondary" size="sm" onClick={() => retrySession()}>
-                Retry
-              </Button>
+            <div className="nk-row">
+              <span>{sessionError?.message || "We couldn’t verify your session. You may still be signed in."}</span>
+              <Button variant="secondary" size="sm" onClick={() => retrySession()}>Retry</Button>
             </div>
           </Alert>
         </div>
       )}
-
-      <main className="nk-public-main">
+      <main className="public-content" id="main" tabIndex={-1}>
         <Outlet />
       </main>
-
-      <footer className="nk-public-footer">
-        <div className="nk-container nk-public-footer__inner">
-          <span>Nakshatra — Editorial Recruitment Platform</span>
-          <nav className="nk-public-footer__links" aria-label="Footer navigation">
+      <footer className="site-footer">
+        <div className="public-width footer-inner">
+          <Wordmark />
+          <nav aria-label="Footer navigation">
+            {pathname !== "/" && <Link to="/">Home</Link>}
             <Link to="/applicant">Applicant</Link>
             <Link to="/recruiter">Recruiter</Link>
             <Link to="/admin">Admin</Link>
