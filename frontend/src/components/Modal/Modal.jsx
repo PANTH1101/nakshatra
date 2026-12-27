@@ -10,6 +10,7 @@ export function Modal({
   footer,
   wide = false,
   busy = false,
+  drawer = false,
 }) {
   const titleId = useId();
   const dialogRef = useRef(null);
@@ -22,6 +23,8 @@ export function Modal({
     if (!isOpen) return;
 
     const previouslyFocused = document.activeElement;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const dialog = dialogRef.current;
     dialog.focus();
 
@@ -47,8 +50,9 @@ export function Modal({
     document.addEventListener("keydown", handleKeyDown);
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = overflow;
       if (previouslyFocused instanceof HTMLElement) {
-        previouslyFocused.focus();
+        previouslyFocused.focus({ preventScroll: true });
       }
     };
   }, [isOpen]);
@@ -59,7 +63,7 @@ export function Modal({
 
   return (
     <div
-      className="nk-modal-backdrop"
+      className={drawer ? "nk-modal-backdrop nk-modal-backdrop--drawer" : "nk-modal-backdrop"}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
           onClose?.();
@@ -71,6 +75,7 @@ export function Modal({
         className={`nk-modal ${wide ? "nk-modal--wide" : ""}`.trim()}
         role="dialog"
         aria-modal="true"
+        data-drawer={drawer || undefined}
         aria-labelledby={titleId}
         tabIndex={-1}
       >
@@ -82,7 +87,7 @@ export function Modal({
             type="button"
             className="nk-modal__close"
             onClick={onClose}
-            aria-label="Close dialog"
+            aria-label={drawer ? "Close navigation menu" : "Close dialog"}
             disabled={busy}
           >
             <X size={18} strokeWidth={1.75} aria-hidden="true" />

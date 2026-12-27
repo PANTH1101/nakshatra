@@ -11,9 +11,12 @@
 
 .nk-modal {
   width: 100%;
-  max-width: 500px;
+  min-width: 0;
+  max-width: 560px;
   max-height: calc(100vh - var(--space-8));
+  max-height: calc(100dvh - 32px);
   overflow-y: auto;
+  overscroll-behavior: contain;
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);
@@ -22,7 +25,7 @@
 }
 
 .nk-modal--wide {
-  max-width: 660px;
+  max-width: 760px;
 }
 
 .nk-modal__header {
@@ -36,9 +39,9 @@
 }
 
 .nk-modal__title {
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-size: var(--text-xl);
-  font-weight: var(--weight-regular);
+  font-weight: var(--weight-semibold);
   color: var(--color-text-primary);
 }
 
@@ -46,13 +49,15 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
   border-radius: var(--radius-sm);
   border: none;
   background: transparent;
   color: var(--color-text-secondary);
   cursor: pointer;
+  margin: -8px -8px 0 0;
+  flex: none;
 }
 
 .nk-modal__close:hover {
@@ -66,10 +71,23 @@
 }
 
 .nk-modal__footer {
+  flex-wrap: wrap;
   display: flex;
   justify-content: flex-end;
   gap: var(--space-3);
   margin-top: var(--space-6);
   padding-top: var(--space-4);
   border-top: 1px solid var(--color-border);
+}
+
+
+
+@media (max-width: 639px) {
+  .nk-modal-backdrop { align-items: flex-end; padding: 0; }
+  .nk-modal {
+    max-height: 94dvh;
+    border-radius: 16px 16px 0 0;
+    padding: 20px 16px calc(16px + env(safe-area-inset-bottom));
+  }
+  .nk-modal__footer > * { flex: 1 1 auto; }
 }

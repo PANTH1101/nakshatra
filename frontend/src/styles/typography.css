@@ -8,43 +8,17 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Serif reserved for editorial display headings */
-h1,
-h2 {
-  font-family: var(--font-serif);
-  color: var(--color-text-primary);
-  font-weight: var(--weight-regular);
-  letter-spacing: -0.02em;
-  line-height: var(--leading-tight);
+h1, h2, h3, h4 {
+  font-weight: var(--weight-semibold);
+  line-height: 1.2;
+  letter-spacing: -.02em;
   margin: 0;
 }
 
-/* Functional headings remain clean sans-serif */
-h3,
-h4 {
-  font-family: var(--font-sans);
-  color: var(--color-text-primary);
-  font-weight: var(--weight-medium);
-  letter-spacing: -0.01em;
-  line-height: var(--leading-snug);
-  margin: 0;
-}
-
-h1 {
-  font-size: var(--text-3xl);
-}
-
-h2 {
-  font-size: var(--text-2xl);
-}
-
-h3 {
-  font-size: var(--text-lg);
-}
-
-h4 {
-  font-size: var(--text-base);
-}
+h1 { font-size: var(--text-3xl); letter-spacing: -.035em; }
+h2 { font-size: var(--text-2xl); }
+h3 { font-size: var(--text-lg); letter-spacing: -.012em; }
+h4 { font-size: var(--text-base); }
 
 p {
   margin: 0;
@@ -65,9 +39,9 @@ pre {
 }
 
 .nk-page-title {
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-size: var(--text-2xl);
-  font-weight: var(--weight-regular);
+  font-weight: 650;
   letter-spacing: -0.02em;
   color: var(--color-text-primary);
 }

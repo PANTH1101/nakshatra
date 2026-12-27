@@ -35,9 +35,20 @@ textarea {
 }
 
 :focus-visible {
-  outline: none;
+  outline: 2px solid var(--color-text-primary);
+  outline-offset: 3px;
   box-shadow: var(--focus-ring);
 }
+
+html {
+  scroll-padding-block: calc(var(--topbar-height) + var(--space-4)) var(--space-5);
+}
+
+body { overflow-wrap: anywhere; }
+:where(a, button, input, select, textarea) { touch-action: manipulation; }
+:where(button, input, select, textarea) { font: inherit; }
+:where(a, button, input, select, textarea, [tabindex]) { scroll-margin-block: 8px; }
+:where(button, a) svg { flex-shrink: 0; }
 
 .nk-sr-only {
   position: absolute;
@@ -110,4 +121,62 @@ textarea {
   .nk-grid-3 {
     grid-template-columns: 1fr;
   }
+}
+
+@media (max-width: 1023px) {
+  :root { --public-header: 68px; --topbar-height: 60px; }
+}
+@media (max-width: 639px) {
+  :root { --public-header: 60px; --topbar-height: 56px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.nk-skip {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 1100;
+  padding: 10px 16px;
+  background: white;
+  transform: translateY(-160%);
+}
+.nk-skip:focus { transform: none; }
+main:focus { outline: none; box-shadow: none; }
+.menu-trigger {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-primary);
+  cursor: pointer;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 8px;
+  background: transparent;
+  border: 0;
+}
+.menu-trigger:hover { background: var(--color-interactive-hover); }
+@media (max-width: 1023px) {
+  .menu-trigger { display: inline-flex; }
+  .nk-modal-backdrop--drawer { padding: 0; justify-content: flex-start; align-items: stretch; }
+  .nk-modal[data-drawer] {
+    width: min(340px, 92vw);
+    max-height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    padding: 24px 20px;
+  }
+  .drawer-links { display: grid; gap: 8px; }
+  .drawer-links a { font-size: 1rem; font-weight: 500; }
+}
+:where(.nk-btn, .nk-row, .nk-stack, .nk-stack-sm) { min-width: 0; }
+:where(.workspace-content, .public-content) :focus-visible { scroll-margin-bottom: 1rem; }
+@media (forced-colors: active) {
+  :focus-visible { outline: 2px solid Highlight; }
+  .nk-btn:disabled { opacity: 1; color: GrayText; border-color: GrayText; }
 }

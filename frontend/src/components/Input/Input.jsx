@@ -16,7 +16,7 @@ export function Input({
   const inputId = id || generatedId;
   const hintId = hint ? `${inputId}-hint` : undefined;
   const errorId = error ? `${inputId}-error` : undefined;
-  const describedBy = [errorId, hintId].filter(Boolean).join(" ") || undefined;
+  const describedBy = [errorId, !error && hintId].filter(Boolean).join(" ") || undefined;
 
   return (
     <div className={`nk-field ${className}`.trim()}>
