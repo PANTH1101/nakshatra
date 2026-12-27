@@ -1,0 +1,45 @@
+.job-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr) auto;
+  align-items: center;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 14px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 4%);
+  padding: 8px;
+  position: relative;
+}
+.job-search label {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 10px;
+  padding-inline: 14px;
+  color: var(--color-text-secondary);
+}
+.job-search label + label { border-left: 1px solid var(--color-border); }
+.job-search input {
+  border: 0;
+  background: transparent;
+  color: var(--color-text-primary);
+  flex: 1;
+  min-width: 0;
+  font-size: 1rem;
+  padding: 0;
+  height: 44px;
+}
+.job-search input::placeholder { color: var(--color-text-secondary); opacity: 1; }
+.job-search label:focus-within { outline: 2px solid var(--color-text-primary); border-radius: 7px; }
+.job-search input:focus-visible { outline: none; box-shadow: none; }
+.job-search .nk-btn { min-height: 50px; padding-inline: 24px; }
+.home .job-search { max-width: 680px; margin-top: 26px; }
+@media (min-width: 720px) and (max-width: 1180px), (max-width: 600px) {
+  .home .job-search { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .home .job-search label + label { border: none; border-top: 1px solid var(--color-border); }
+}
+@media (max-width: 665px) {
+  .job-search { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .job-search label { padding-inline: 8px; }
+  .job-search label + label { border: none; border-top: 1px solid var(--color-border); }
+
+}

@@ -21,7 +21,7 @@ function renderSite(role, status = role ? AUTH_STATUS.AUTHENTICATED : AUTH_STATU
   return { ...view, auth };
 }
 
-it("offers working registration and recruiter guidance without advertising a job search", () => {
+it("offers working registration and recruiter guidance alongside the public job search", () => {
   const { container } = renderSite();
   const brand = within(screen.getByRole("banner")).getByRole("link", { name: /नक्षत्र.*nakshatra/i });
   expect(brand).toHaveAttribute("href", "/");
@@ -30,8 +30,10 @@ it("offers working registration and recruiter guidance without advertising a job
   const recruiter = hero.getByRole("link", { name: /hiring/i });
   expect(recruiter).toHaveAttribute("href", "/#recruiters");
   expect(document.getElementById("recruiters")).toHaveTextContent(/register/i);
-  expect(screen.queryByRole("searchbox")).toBeNull();
-  expect(container.querySelector("a button, button a, a[href='/jobs']")).toBeNull();
+  expect(hero.getByRole("searchbox", { name: /job title, company or skill/i })).toBeInTheDocument();
+  expect(hero.getByRole("search")).toHaveAttribute("action", "/jobs");
+  expect(within(screen.getByRole("banner")).getByRole("link", { name: "Browse jobs" })).toHaveAttribute("href", "/jobs");
+  expect(container.querySelector("a button, button a")).toBeNull();
 });
 
 it("keeps applicant help on the page and only expands the requested guidance", () => {
@@ -86,7 +88,7 @@ it("keeps the closed applicant drawer out of the tab order, restores focus and h
   const drawer = screen.getByRole("dialog");
   expect(drawer).toHaveFocus();
   expect(within(drawer).getByRole("link", { name: "My Profile" })).toHaveAttribute("href", "/applicant/profile");
-  expect(drawer.querySelector("a[href='/applicant/jobs']")).toBeNull();
+  expect(within(drawer).getByRole("link", { name: "Find Jobs" })).toHaveAttribute("href", "/applicant/jobs");
   fireEvent.keyDown(drawer, { key: "Escape" });
   expect(trigger).toHaveFocus();
   expect(screen.queryByRole("dialog")).toBeNull();

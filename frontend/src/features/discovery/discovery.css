@@ -1,0 +1,122 @@
+.discovery {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--color-text-primary);
+  line-height: 1.5;
+}
+.public-content .discovery { max-width: 1160px; padding-block: clamp(32px, 4.8vw, 72px) 80px; }
+.discovery :where(h1, h2, p, dl, dd, ul) { margin: 0; }
+.discovery :where(h1, h2) { letter-spacing: -.035em; font-weight: 600; line-height: 1.18; }
+.discovery h1 { font-size: clamp(2rem, 4vw, 3rem); }
+.discovery :where(h2) { font-size: 1.22rem; }
+.discovery :where(ul) { padding: 0; list-style: none; }
+.discovery .job-search { margin: 24px 0 36px; }
+.discovery .nk-alert { margin-block: 18px; }
+.discovery .nk-alert .nk-btn { margin-top: 12px; }
+.discovery-body, .listing-content {
+  display: grid;
+  grid-template-columns: minmax(200px, 23%) minmax(0, 1fr);
+  gap: clamp(34px, 5vw, 76px);
+}
+.discovery-sidebar h2 { display: flex; align-items: center; min-height: 48px; }
+.discovery-facets { display: grid; gap: 21px; margin-top: 17px; }
+.discovery-facets .nk-btn + .nk-btn { margin-top: -14px; }
+.discovery-facets select, .discovery-tools select { background-color: white; cursor: pointer; }
+.discovery-facets select { padding-inline: 10px; }
+.discovery-tools, .discovery-tools label, .discovery-pages, .discovery-pages :is(a,button),
+.discovery-active, .discovery-active button, .listing-meta, .listing-meta li, .listing-dates,
+.listing-skills, .listing-back {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.discovery-tools { justify-content: flex-end; min-height: 48px; }
+.discovery-tools .discovery-mobile { display: none; }
+.discovery-tools label { font-size: .875rem; color: var(--color-text-secondary); }
+.discovery-tools select {
+  min-height: 44px;
+  padding-inline: 6px;
+  font-weight: 500;
+  border: 0;
+  color: var(--color-text-primary);
+}
+.discovery-active { flex-wrap: wrap; margin-top: 14px; font-size: .875rem; }
+.discovery-active button, .listing-skills li {
+  background: var(--color-surface-secondary);
+  border: 0;
+  border-radius: var(--radius-sm);
+  padding: 7px 12px;
+  text-align: left;
+  max-width: 100%;
+  color: var(--color-text-primary);
+}
+.discovery-active button { cursor: pointer; }
+.discovery-active a { padding: 8px; }
+.discovery-active button:hover { background: var(--color-border); }
+.discovery-message { text-align: center; padding-block: 68px; }
+.discovery-message :where(h1,h2,p) { margin-bottom: 14px; }
+.discovery-message p { color: var(--color-text-secondary); }
+.result-count { color: var(--color-text-secondary); font-size: .875rem; margin: -38px 165px 16px 0; }
+.discovery-active + .result-count { margin: 16px 0 12px; }
+.discovery-list { border-top: 1px solid var(--color-border); }
+.discovery-list article { position: relative; border-bottom: 1px solid var(--color-border); padding-block: 26px; }
+.discovery-list h2 { margin-top: 6px; font-size: clamp(1.1875rem, 2vw, 1.375rem); }
+.listing-company { color: var(--color-text-secondary); font-weight: 500; }
+.discovery-list :is(h2,.listing-company) { padding-right: 46px; }
+.discovery-list a { text-decoration: none; }
+.discovery-list a::after { content: ""; position: absolute; inset: 0; }
+.discovery-list a:hover { text-decoration: underline; text-underline-offset: 5px; }
+.discovery-list a:focus-visible { outline: 0; box-shadow: none; }
+.discovery-list a:focus-visible::after { outline: 2px solid; outline-offset: 2px; }
+.discovery-list h2 svg { position: absolute; right: 4px; top: 32px; }
+.listing-meta, .listing-dates, .listing-skills { flex-wrap: wrap; }
+.listing-meta { gap: 6px 20px; font-size: .9375rem; margin-top: 14px; }
+.listing-meta li { min-width: 0; gap: 6px; }
+.listing-meta svg { color: var(--color-text-secondary); flex-shrink: 0; }
+.listing-dates { margin-top: 14px; gap: 4px 24px; font-size: .8125rem; color: var(--color-text-secondary); }
+.discovery-pages { justify-content: space-between; flex-wrap: wrap; padding: 20px 0; font-size: .9rem; }
+.discovery-pages :is(a,button) { min-height: 44px; background: none; border: none; padding: 0; gap: 4px; }
+.discovery-pages button { color: var(--color-text-secondary); }
+.listing-back { width: fit-content; font-size: .9375rem; min-height: 44px; margin-bottom: 22px; text-decoration: none; }
+.listing-back:hover { text-decoration: underline; }
+.listing-detail h1 { margin-block: 10px 20px; max-width: 31ch; }
+.listing-detail .listing-company { font-size: 1.125rem; }
+.listing-detail .listing-meta { font-size: 1rem; }
+.listing-content {
+  border-top: 1px solid var(--color-border);
+  margin-top: 32px;
+  padding-top: 36px;
+  grid-template-columns: minmax(0, 1fr) minmax(230px, 29%);
+}
+.listing-content section { margin-bottom: 36px; }
+.listing-content h2 { margin-bottom: 12px; font-size: 1.375rem; }
+.listing-content section p { white-space: pre-wrap; color: #39393d; line-height: 1.75; max-width: 74ch; }
+.listing-content aside { padding-left: 28px; border-left: 1px solid var(--color-border); align-self: start; }
+.listing-content dt { font-size: .875rem; color: var(--color-text-secondary); }
+.listing-content dd { margin: 4px 0 22px; font-weight: 500; }
+.listing-skills li, .listing-content aside p { font-size: .9375rem; }
+.listing-content aside p { color: var(--color-text-secondary); }
+
+@media (max-width: 900px) {
+  .discovery-body, .listing-content { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .discovery-sidebar { display: none; }
+  .discovery-tools { justify-content: space-between; flex-wrap: wrap; }
+  .discovery-tools .discovery-mobile { display: inline-flex; min-height: 44px; }
+  .discovery-facets { margin-top: 0; }
+  .discovery-active button { min-height: 44px; }
+  .discovery .result-count { margin: 18px 0 12px; }
+  .listing-content aside { grid-row: 1; padding-left: 0; border: 0; margin-bottom: 22px; }
+  .listing-content dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+}
+@media (max-width: 560px) {
+  .public-content .discovery { padding-block: 24px 46px; }
+  .discovery .job-search { margin-block: 16px 22px; }
+  .discovery-tools .nk-btn { padding-inline: 12px; font-size: .875rem; }
+  .discovery-tools label { gap: 2px; }
+  .discovery-list article { padding-block: 22px; }
+  .listing-meta { gap: 8px 14px; font-size: .875rem; }
+  .listing-content { padding-top: 22px; margin-top: 24px; }
+  .listing-content dl { grid-template-columns: minmax(0, 1fr); }
+  .listing-content dd { margin-bottom: 14px; }
+  .discovery-pages { gap: 6px; font-size: .8125rem; }
+}

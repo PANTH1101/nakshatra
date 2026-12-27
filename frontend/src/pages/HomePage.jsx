@@ -1,3 +1,4 @@
+import { SearchBar } from "../features/discovery/SearchBar.jsx";
 import { createElement } from "react";
 import { ArrowRight, ChevronDown, Files, Sparkles, UserRound } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -42,9 +43,10 @@ export function HomePage() {
     <div className="home public-width">
       <section className="home-hero" aria-labelledby="home-title">
         <div className="home-copy">
-          <p className="nk-eyebrow">Applicant workspace</p>
+          <p className="nk-eyebrow">Job search</p>
           <h1 id="home-title">Make your <span>next move.</span></h1>
-          <p className="home-intro">Build your profile, manage your resumes and choose what to share with employers.</p>
+          <p className="home-intro">Explore open roles and build a profile that reflects your experience.</p>
+          <SearchBar />
           <div className="home-actions" aria-busy={waiting}>
             {waiting ? <span role="status">Checking your session…</span> : <>
               <Link to={start} className="nk-btn nk-btn--primary nk-btn--lg">{label} <ArrowRight size={18} aria-hidden="true" /></Link>

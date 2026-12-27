@@ -9,6 +9,7 @@ import "./PublicLayout.css";
 function Sections() {
   return (
     <>
+      <Link to="/jobs">Browse jobs</Link>
       <Link to="/#applicants">For Applicants</Link>
       <Link to="/#recruiters">For Recruiters</Link>
       <Link to="/#about">About</Link>
@@ -22,7 +23,7 @@ export function PublicLayout() {
   const checking = status === AUTH_STATUS.INITIALIZING;
   const { pathname } = useLocation();
   const accountAction = isAuthenticated
-    ? <Link className="nk-btn nk-btn--primary nk-btn--md" to={portalPath}>Open workspace</Link>
+    ? <Link className="nk-btn nk-btn--primary nk-btn--md" to={user?.role === "RECRUITER" ? "/recruiter/jobs" : portalPath}>{user?.role === "RECRUITER" ? "My Jobs" : "Open workspace"}</Link>
     : <Link className="nk-btn nk-btn--primary nk-btn--md" to="/register">Get started</Link>;
 
   return (

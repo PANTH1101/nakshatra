@@ -31,15 +31,23 @@ async function loadEditor() {
   return { element: <JobPage edit /> };
 }
 
+async function loadDiscovery() {
+  const { DiscoveryPage } = await import("../features/discovery/DiscoveryPage.jsx");
+  return { Component: DiscoveryPage };
+}
+
+async function loadListing() {
+  const { ListingPage } = await import("../features/discovery/ListingPage.jsx");
+  return { Component: ListingPage };
+}
+
 export const router = createBrowserRouter([
   {
     element: <PublicLayout />,
     children: [
       { path: "/", element: <HomePage /> },
-      {
-        path: "/jobs",
-        element: <PlaceholderPage title="Public Job Listings" />,
-      },
+      { path: "/jobs", lazy: loadDiscovery },
+      { path: "/jobs/:jobId", lazy: loadListing },
       {
         element: <PublicOnlyRoute />,
         children: [
@@ -69,10 +77,8 @@ export const router = createBrowserRouter([
             index: true,
             element: <ApplicantOverview />,
           },
-          {
-            path: "jobs",
-            element: <PlaceholderPage title="Job Search" />,
-          },
+          { path: "jobs", lazy: loadDiscovery },
+          { path: "jobs/:jobId", lazy: loadListing },
           {
             path: "applications",
             element: <PlaceholderPage title="My Applications" />,

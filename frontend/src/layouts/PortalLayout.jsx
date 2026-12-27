@@ -19,6 +19,8 @@ function WorkspaceLinks({ variant }) {
         <NavLink to="/applicant/profile"><User aria-hidden="true" size={18} />My Profile</NavLink>
         <NavLink to="/applicant/resumes"><Files aria-hidden="true" size={18} />My Resumes</NavLink>
       </>}
+      {variant === "applicant" && <NavLink to="/applicant/jobs"><BriefcaseBusiness size={18} aria-hidden="true" />Find Jobs</NavLink>}
+      {variant === "recruiter" && <Link to="/jobs">Browse jobs <ArrowUpRight size={16} aria-hidden="true" /></Link>}
       <Link className="workspace-home" to="/">Public home <ArrowUpRight size={16} aria-hidden="true" /></Link>
     </nav>
   );
