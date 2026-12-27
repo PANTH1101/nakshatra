@@ -26,15 +26,19 @@ public class LocalResumeStorage implements ResumeStorage {
     }
 
     private Path path(String key) {
-        if (!UUID.fromString(key).toString().equals(key)) {
-            throw new IllegalArgumentException("Invalid resume object key");
-        }
-        return root.resolve(key);
+        Path target = root.resolve(ResumeStorage.validated(key));
+        if (Files.isSymbolicLink(target.getParent())) throw new IllegalArgumentException("Invalid private directory");
+        return target;
     }
+
+    // CREATE_NEW and synchronous write/close. No asynchronous writer survives a successful return.
+    @Override
+    public boolean acknowledgesSingleWrite() { return true; }
 
     @Override
     public void store(String key, byte[] content, String contentType) throws IOException {
         Path target = path(key);
+        Files.createDirectories(target.getParent());
         if (Files.getFileStore(root).supportsFileAttributeView("posix")) {
             Files.createFile(target, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
         } else {
@@ -63,7 +67,27 @@ public class LocalResumeStorage implements ResumeStorage {
     }
 
     @Override
-    public boolean exists(String key) {
-        return Files.isRegularFile(path(key), LinkOption.NOFOLLOW_LINKS);
+    public boolean exists(String key) throws IOException {
+        try {
+            var attributes = Files.readAttributes(path(key), java.nio.file.attribute.BasicFileAttributes.class,
+                    LinkOption.NOFOLLOW_LINKS);
+            if (key.startsWith(APPLICATION_PREFIX) && !attributes.isRegularFile()) {
+                throw new IOException("Unexpected private object type");
+            }
+            return attributes.isRegularFile();
+        } catch (java.nio.file.NoSuchFileException missing) {
+            return false;
+        }
+    }
+
+    @Override
+    public java.util.List<UUID> applicationKeys(String after, int limit) throws IOException {
+        Path directory = root.resolve(APPLICATION_PREFIX);
+        if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) return java.util.List.of();
+        try (var entries = Files.list(directory)) {
+            return entries.map(p -> p.getFileName().toString()).filter(name -> name.compareTo(after) > 0)
+                    .filter(name -> name.matches("[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}"))
+                    .sorted().limit(limit).map(UUID::fromString).toList();
+        }
     }
 }

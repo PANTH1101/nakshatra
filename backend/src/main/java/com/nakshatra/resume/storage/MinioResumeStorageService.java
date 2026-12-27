@@ -22,6 +22,8 @@ import java.net.URI;
 import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import okhttp3.OkHttpClient;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -42,6 +44,8 @@ public class MinioResumeStorageService implements ResumeStorage {
         }
     }
 
+    // Permit only one transport PUT for an application object, including SDK-level retries.
+    private final ConcurrentHashMap<String, AtomicBoolean> writers = new ConcurrentHashMap<>();
     private final MinioClient client;
     private final Settings settings;
 
@@ -65,6 +69,19 @@ public class MinioResumeStorageService implements ResumeStorage {
         var http = new OkHttpClient.Builder().connectTimeout(settings.connectTimeout())
                 .callTimeout(settings.requestTimeout()).readTimeout(settings.requestTimeout())
                 .writeTimeout(settings.requestTimeout()).retryOnConnectionFailure(false)
+                .addNetworkInterceptor(chain -> {
+                    var request = chain.request();
+                    var segments = request.url().pathSegments();
+                    int count = segments.size();
+                    if ("PUT".equals(request.method()) && count >= 2
+                            && "applications".equals(segments.get(count - 2))) {
+                        var permit = writers.get(segments.getLast());
+                        if (permit == null || !permit.compareAndSet(false, true) || request.url().query() != null) {
+                            throw new IOException("Unadmitted private PUT");
+                        }
+                    }
+                    return chain.proceed(request);
+                })
                 .followRedirects(false).followSslRedirects(false).build();
         client = MinioClient.builder().endpoint(endpoint.toString())
                 .credentials(settings.accessKey(), settings.secretKey()).httpClient(http, true).build();
@@ -111,14 +128,32 @@ public class MinioResumeStorageService implements ResumeStorage {
         }
     }
 
+    // A normal return for our unique, single PUT is positive acknowledgement. Failure is ambiguous.
+    @Override
+    public boolean acknowledgesSingleWrite() { return true; }
+
     @Override
     public void store(String key, byte[] content, String contentType) throws IOException {
+        String object = validKey(key);
+        String writer = object.startsWith(APPLICATION_PREFIX) ? object.substring(APPLICATION_PREFIX.length()) : null;
+        var sent = new AtomicBoolean();
+        if (writer != null && writers.putIfAbsent(writer, sent) != null) {
+            throw new IOException("Private writer already active");
+        }
         try {
-            client.putObject(PutObjectArgs.builder().bucket(settings.bucket()).object(validKey(key))
-                    .stream(new ByteArrayInputStream(content), (long) content.length, -1L).contentType(contentType)
-                    .extraHeaders(Map.of("If-None-Match", "*")).build());
+            // A single known-length part avoids multipart sessions that could outlive the reservation.
+            long partSize = writer == null ? -1L : Math.max(5L * 1024 * 1024, content.length);
+            var upload = PutObjectArgs.builder().bucket(settings.bucket()).object(object)
+                    .stream(new ByteArrayInputStream(content), (long) content.length, partSize).contentType(contentType);
+            upload.extraHeaders(Map.of("If-None-Match", "*"));
+            var response = client.putObject(upload.build());
+            if (writer != null && (!sent.get() || response.etag() == null || response.etag().isBlank())) {
+                throw new IOException("Private write acknowledgement missing");
+            }
         } catch (MinioException | IllegalStateException failure) {
             throw new IOException("Could not store the resume object", failure);
+        } finally {
+            if (writer != null) writers.remove(writer, sent);
         }
     }
 
@@ -163,8 +198,24 @@ public class MinioResumeStorageService implements ResumeStorage {
     }
 
     private static String validKey(String key) {
-        if (!UUID.fromString(key).toString().equals(key)) throw new IllegalArgumentException("Invalid resume object key");
-        return key;
+        return ResumeStorage.validated(key);
+    }
+
+    @Override
+    public java.util.List<UUID> applicationKeys(String after, int limit) throws IOException {
+        var keys = new java.util.ArrayList<UUID>();
+        var query = io.minio.ListObjectsArgs.builder().bucket(settings.bucket()).prefix(APPLICATION_PREFIX)
+                .startAfter(APPLICATION_PREFIX + after).recursive(true).maxKeys(limit).build();
+        try {
+            for (var result : client.listObjects(query)) {
+                String key = validKey(result.get().objectName());
+                keys.add(UUID.fromString(key.substring(APPLICATION_PREFIX.length())));
+                if (keys.size() == limit) break;
+            }
+            return keys;
+        } catch (Exception failure) {
+            throw new IOException("Application object inventory unavailable", failure);
+        }
     }
 
     @PreDestroy

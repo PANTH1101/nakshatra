@@ -170,7 +170,7 @@ public class ResumeService {
     }
 
     // Keep size and checksum failures detectable before sending HTTP headers.
-    private FileChannel verifiedCopy(StoredVersion version) throws IOException {
+    public FileChannel verifiedCopy(StoredVersion version) throws IOException {
         var path = Files.createTempFile("nakshatra-resume-", ".download");
         FileChannel staged = null;
         try {
