@@ -1,4 +1,5 @@
-import { createBrowserRouter } from "react-router-dom";
+import { ApplicantOverview } from "../features/applicant/ApplicantOverview.jsx";
+import { createBrowserRouter, Navigate } from "react-router-dom";
 import { ProfilePage } from "../features/applicant/profile/ProfilePage.jsx";
 import { ResumePage } from "../features/applicant/resumes/ResumePage.jsx";
 import { ResumeParsingPage } from "../features/applicant/resumes/parsing/ResumeParsingPage.jsx";
@@ -15,6 +16,21 @@ import { PlaceholderPage } from "./PlaceholderPage.jsx";
 import { ProtectedRoute } from "./ProtectedRoute.jsx";
 import { PublicOnlyRoute } from "./PublicOnlyRoute.jsx";
 
+async function loadDashboard() {
+  const { JobDashboard } = await import("../features/recruiter/jobs/JobDashboard.jsx");
+  return { Component: JobDashboard };
+}
+
+async function loadJob() {
+  const { JobPage } = await import("../features/recruiter/jobs/JobPage.jsx");
+  return { Component: JobPage };
+}
+
+async function loadEditor() {
+  const { JobPage } = await import("../features/recruiter/jobs/JobPage.jsx");
+  return { element: <JobPage edit /> };
+}
+
 export const router = createBrowserRouter([
   {
     element: <PublicLayout />,
@@ -22,14 +38,7 @@ export const router = createBrowserRouter([
       { path: "/", element: <HomePage /> },
       {
         path: "/jobs",
-        element: (
-          <PlaceholderPage
-            contained
-            title="Public Job Listings"
-            milestone="Milestone F7 (Phase 4 Backend)"
-            description="Search and browse open roles."
-          />
-        ),
+        element: <PlaceholderPage title="Public Job Listings" />,
       },
       {
         element: <PublicOnlyRoute />,
@@ -41,23 +50,11 @@ export const router = createBrowserRouter([
       { path: "/verify-email", element: <VerifyEmailPage /> },
       {
         path: "/forgot-password",
-        element: (
-          <PlaceholderPage
-            contained
-            title="Forgot Password"
-            milestone="Milestone F2 (Authentication Integration)"
-          />
-        ),
+        element: <PlaceholderPage title="Forgot Password" />,
       },
       {
         path: "/reset-password",
-        element: (
-          <PlaceholderPage
-            contained
-            title="Reset Password"
-            milestone="Milestone F2 (Authentication Integration)"
-          />
-        ),
+        element: <PlaceholderPage title="Reset Password" />,
       },
     ],
   },
@@ -70,28 +67,23 @@ export const router = createBrowserRouter([
         children: [
           {
             index: true,
-            element: (
-              <PlaceholderPage
-                title="Applicant Overview"
-                milestone="Milestone F5+ (Applicant Modules)"
-              />
-            ),
+            element: <ApplicantOverview />,
           },
           {
             path: "jobs",
-            element: <PlaceholderPage title="Job Search" milestone="Milestone F7" />,
+            element: <PlaceholderPage title="Job Search" />,
           },
           {
             path: "applications",
-            element: <PlaceholderPage title="My Applications" milestone="Milestone F8" />,
+            element: <PlaceholderPage title="My Applications" />,
           },
           {
             path: "interviews",
-            element: <PlaceholderPage title="Interviews" milestone="Milestone F9" />,
+            element: <PlaceholderPage title="Interviews" />,
           },
           {
             path: "offers",
-            element: <PlaceholderPage title="Offers" milestone="Milestone F9" />,
+            element: <PlaceholderPage title="Offers" />,
           },
           {
             path: "profile",
@@ -101,7 +93,7 @@ export const router = createBrowserRouter([
           { path: "resumes/:resumeId/versions/:versionId/extract/:parseId?", element: <ResumeParsingPage /> },
           {
             path: "settings",
-            element: <PlaceholderPage title="Account Settings" milestone="Milestone F2" />,
+            element: <PlaceholderPage title="Account Settings" />,
           },
         ],
       },
@@ -114,42 +106,34 @@ export const router = createBrowserRouter([
       {
         element: <RecruiterLayout />,
         children: [
-          {
-            index: true,
-            element: (
-              <PlaceholderPage
-                title="Recruiter Overview"
-                milestone="Milestone F6+ (Recruiter Modules)"
-              />
-            ),
-          },
-          {
-            path: "jobs",
-            element: <PlaceholderPage title="Job Postings" milestone="Milestone F7" />,
-          },
+          { index: true, element: <Navigate replace to="/recruiter/jobs" /> },
+          { path: "jobs", lazy: loadDashboard },
+          { path: "jobs/new", lazy: loadJob },
+          { path: "jobs/:jobId", lazy: loadJob },
+          { path: "jobs/:jobId/edit", lazy: loadEditor },
           {
             path: "candidates",
-            element: <PlaceholderPage title="Candidate Pipeline" milestone="Milestone F8" />,
+            element: <PlaceholderPage title="Candidate Pipeline" />,
           },
           {
             path: "interviews",
-            element: <PlaceholderPage title="Interviews" milestone="Milestone F9" />,
+            element: <PlaceholderPage title="Interviews" />,
           },
           {
             path: "offers",
-            element: <PlaceholderPage title="Offers" milestone="Milestone F9" />,
+            element: <PlaceholderPage title="Offers" />,
           },
           {
             path: "company",
-            element: <PlaceholderPage title="Company Profile" milestone="Milestone F6" />,
+            element: <PlaceholderPage title="Company Profile" />,
           },
           {
             path: "analytics",
-            element: <PlaceholderPage title="Analytics" milestone="Phase 10 Backend" />,
+            element: <PlaceholderPage title="Analytics" />,
           },
           {
             path: "settings",
-            element: <PlaceholderPage title="Account Settings" milestone="Milestone F2" />,
+            element: <PlaceholderPage title="Account Settings" />,
           },
         ],
       },
@@ -164,24 +148,19 @@ export const router = createBrowserRouter([
         children: [
           {
             index: true,
-            element: (
-              <PlaceholderPage
-                title="Admin Overview"
-                milestone="Milestone F12 (Phase 12 Backend)"
-              />
-            ),
+            element: <PlaceholderPage title="Admin Overview" />,
           },
           {
             path: "users",
-            element: <PlaceholderPage title="Users & Roles" milestone="Milestone F12" />,
+            element: <PlaceholderPage title="Users & Roles" />,
           },
           {
             path: "moderation",
-            element: <PlaceholderPage title="Moderation & Audit" milestone="Milestone F12" />,
+            element: <PlaceholderPage title="Moderation & Audit" />,
           },
           {
             path: "settings",
-            element: <PlaceholderPage title="Platform Settings" milestone="Milestone F12" />,
+            element: <PlaceholderPage title="Platform Settings" />,
           },
         ],
       },

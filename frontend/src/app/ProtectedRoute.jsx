@@ -45,11 +45,7 @@ export function ProtectedRoute({ allowedRoles }) {
               <Button variant="primary" size="sm" onClick={() => retrySession()}>
                 Retry
               </Button>
-              <Link to="/login" style={{ textDecoration: "none" }}>
-                <Button variant="secondary" size="sm">
-                  Sign in manually
-                </Button>
-              </Link>
+              <Link to="/login" className="nk-btn nk-btn--secondary nk-btn--sm">Sign in manually</Link>
             </div>
           </div>
         </Card>
@@ -70,11 +66,7 @@ export function ProtectedRoute({ allowedRoles }) {
               Signed in as {user.role}. Required role: {allowedRoles.join(", ")}.
             </Alert>
             <div>
-              <Link to={getPortalPathForRole(user.role)} style={{ textDecoration: "none" }}>
-                <Button variant="primary" size="sm">
-                  Go to your portal
-                </Button>
-              </Link>
+              <Link to={getPortalPathForRole(user.role)} className="nk-btn nk-btn--primary nk-btn--sm">Go to your portal</Link>
             </div>
           </div>
         </Card>
