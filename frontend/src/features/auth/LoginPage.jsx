@@ -66,10 +66,9 @@ export function LoginPage() {
     <div className="nk-auth-page">
       <div className="nk-auth-box">
         <header className="nk-auth-header">
-          <p className="nk-eyebrow">Account Access</p>
           <h1 className="nk-auth-title">Sign in</h1>
           <p className="nk-auth-subtitle">
-            Enter your credentials to access your Nakshatra workspace.
+            Use your email and password to continue.
           </p>
         </header>
 
@@ -122,15 +121,12 @@ export function LoginPage() {
             required
           />
 
-          <div className="nk-auth-row-between">
-            <span className="nk-text-caption">
-              Session secured with an HttpOnly cookie
-            </span>
+          <div className="nk-auth-recovery">
             <Link to="/forgot-password">Forgot password?</Link>
           </div>
 
           <Button type="submit" variant="primary" size="lg" fullWidth isLoading={isSubmitting}>
-            Sign In
+            Sign in
           </Button>
         </form>
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Alert, Button, Spinner } from "../../components/index.js";
+import { Alert, Spinner } from "../../components/index.js";
 import { normalizeApiError } from "../../services/errorNormalizer.js";
 import { verifyEmailRequest } from "./authApi.js";
 import "./AuthPage.css";
@@ -64,7 +64,6 @@ export function VerifyEmailPage() {
     <div className="nk-auth-page">
       <div className="nk-auth-box">
         <header className="nk-auth-header">
-          <p className="nk-eyebrow">Email Verification</p>
           <h1 className="nk-auth-title">
             {state === VERIFY_STATE.SUCCESS
               ? "Email verified"
@@ -91,22 +90,14 @@ export function VerifyEmailPage() {
         {state === VERIFY_STATE.SUCCESS && (
           <div className="nk-verify-notice">
             <Alert variant="success">{message}</Alert>
-            <Link to="/login" style={{ textDecoration: "none" }}>
-              <Button variant="primary" size="lg" fullWidth>
-                Continue to Sign In
-              </Button>
-            </Link>
+            <Link to="/login" className="nk-btn nk-btn--primary nk-btn--lg nk-btn--full">Continue to Sign In</Link>
           </div>
         )}
 
         {state === VERIFY_STATE.ERROR && (
           <div className="nk-verify-notice">
             <Alert variant="danger">{message}</Alert>
-            <Link to="/login" style={{ textDecoration: "none" }}>
-              <Button variant="secondary" size="lg" fullWidth>
-                Back to Sign In
-              </Button>
-            </Link>
+            <Link to="/login" className="nk-btn nk-btn--secondary nk-btn--lg nk-btn--full">Back to Sign In</Link>
           </div>
         )}
       </div>

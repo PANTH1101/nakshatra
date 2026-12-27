@@ -74,7 +74,6 @@ export function RegisterPage() {
       <div className="nk-auth-page">
         <div className="nk-auth-box">
           <header className="nk-auth-header">
-            <p className="nk-eyebrow">Verification Required</p>
             <h1 className="nk-auth-title">Check your email</h1>
             <p className="nk-auth-subtitle">
               Your {registeredData.role === "RECRUITER" ? "recruiter" : "applicant"} account
@@ -90,11 +89,7 @@ export function RegisterPage() {
               before signing in.
             </Alert>
 
-            <Link to="/login" style={{ textDecoration: "none" }}>
-              <Button variant="primary" size="lg" fullWidth>
-                Continue to Sign In
-              </Button>
-            </Link>
+            <Link to="/login" className="nk-btn nk-btn--primary nk-btn--lg nk-btn--full">Continue to Sign In</Link>
           </div>
         </div>
       </div>
@@ -105,7 +100,6 @@ export function RegisterPage() {
     <div className="nk-auth-page">
       <div className="nk-auth-box">
         <header className="nk-auth-header">
-          <p className="nk-eyebrow">Create Account</p>
           <h1 className="nk-auth-title">Join Nakshatra</h1>
           <p className="nk-auth-subtitle">
             Choose your workspace role and register with your email address.
@@ -123,27 +117,14 @@ export function RegisterPage() {
             <span className="nk-role-group__label" id="register-role-label">
               Account type
             </span>
-            <div
-              className="nk-role-toggle"
-              role="radiogroup"
-              aria-labelledby="register-role-label"
-            >
-              {ALLOWED_ROLES.map((option) => {
-                const active = role === option.value;
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    className={`nk-role-toggle__btn ${active ? "nk-role-toggle__btn--active" : ""}`.trim()}
-                    onClick={() => setRole(option.value)}
-                    disabled={isSubmitting}
-                  >
-                    {option.label}
-                  </button>
-                );
-              })}
+            <div className="nk-role-toggle" role="radiogroup" aria-labelledby="register-role-label">
+              {ALLOWED_ROLES.map((option) => (
+                <label key={option.value} className="nk-role-toggle__btn">
+                  <input type="radio" name="role" value={option.value} checked={role === option.value}
+                    onChange={() => setRole(option.value)} disabled={isSubmitting} />
+                  <span>{option.label}</span>
+                </label>
+              ))}
             </div>
           </div>
 
