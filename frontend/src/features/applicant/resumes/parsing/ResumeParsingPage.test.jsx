@@ -90,7 +90,7 @@ afterEach(() => {
 it("selects the exact historical version, requires affirmative consent and opens the backend job", async () => {
   const { router, calls } = setup({ initial: "/applicant/resumes" });
   expect(await screen.findByRole("button", { name: "Extract with AI" })).toBeVisible();
-  fireEvent.click(await screen.findByRole("button", { name: "Version history" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Version history, 2 versions" }));
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Extract with AI from version 1" }));
   expect(await readyConsent()).not.toBeChecked();
   expect(screen.getByText("Version 1 · older.pdf")).toBeVisible();
@@ -109,7 +109,7 @@ it("resumes a known job after leaving and opens a bookmarked job without submitt
   const { router, calls } = setup();
   await proposedName();
   await act(async () => { await router.navigate("/applicant/resumes"); });
-  press("Version history");
+  press("Version history, 2 versions");
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Extract with AI from version 1" }));
   await proposedName();
   expect(router.state.location.pathname).toBe(review);
@@ -317,4 +317,20 @@ it("shows safe extraction warnings without selecting or submitting omitted field
   await screen.findByText("Profile updated");
   expect(calls.find(({ request }) => request === "post " + job + "/confirm").data.changes)
     .toEqual({ selectedFields: ["FULL_NAME"], values: { fullName: candidateDraft.fullName } });
+});
+
+it("moves keyboard focus within the review while preserving the applicant’s selections", async () => {
+  const { calls } = setup();
+  await proposedName();
+  const scroll = vi.fn();
+  const heading = screen.getByRole("heading", { name: "Skills" });
+  heading.scrollIntoView = scroll;
+  select("Update Full name");
+  fireEvent.change(screen.getByRole("combobox", { name: /Review by section/ }), { target: { value: "skills" } });
+  expect(heading).toHaveFocus();
+  expect(scroll).toHaveBeenCalledOnce();
+  press("Review actions");
+  expect(screen.getByRole("group", { name: "Confirmation controls" })).toHaveFocus();
+  expect(screen.getByRole("checkbox", { name: "Update Full name" })).toBeChecked();
+  expect(calls.some(({ request }) => request.endsWith("/confirm"))).toBe(false);
 });

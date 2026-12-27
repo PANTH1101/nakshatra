@@ -64,7 +64,7 @@ function CollectionEditor({ group, rows, current, edit, errors }) {
             onChange={(event) => edit(rows.map((item, i) => i === index ? { ...item, [name]: event.target.value } : item))} />
         ))}</div>
         <Button variant="ghost" size="sm" onClick={() => edit(removable(index))}
-          aria-label={"Remove " + group.item + " " + (index + 1)}>Remove entry</Button>
+          aria-label={"Remove " + group.item + " " + (index + 1)}>Remove</Button>
       </fieldset>
     ))}
     {!rows.length && <p className="parse-muted">No proposed entries.</p>}
@@ -154,7 +154,11 @@ export function ReviewDraft({ job, current, confirm, discard, busy, conflict, se
     if (!selectedCount || busy || conflict) return;
     const { data, errors: issues } = buildConfirmation(draft, selected, job.profileRevision);
     setErrors(issues);
-    if (Object.keys(issues).length) return;
+    if (Object.keys(issues).length) {
+      const form = event.currentTarget;
+      requestAnimationFrame(() => form.querySelector('[aria-invalid="true"]')?.focus());
+      return;
+    }
     const emptyGroups = plural.filter(({ key }) => selected[key] && !draft[key].length);
     if (emptyGroups.length) {
       setClear({ data, titles: emptyGroups.map(({ title }) => title) });
@@ -178,12 +182,29 @@ export function ReviewDraft({ job, current, confirm, discard, busy, conflict, se
         Your edits are still here. This draft was prepared against an older profile. Discard it and start a new extraction to apply changes.
       </Alert>}
       {serverError && <Alert variant="danger">{serverError}</Alert>}
+      <nav className="draft-navigation" aria-label="Review navigation">
+        <label htmlFor="review-jump">Review by section</label>
+        <select id="review-jump" value="" onChange={(event) => {
+          const heading = document.getElementById("parse-" + event.target.value);
+          heading?.focus({ preventScroll: true });
+          heading?.scrollIntoView?.({ block: "start" });
+        }}>
+          <option value="" disabled>Jump to a field</option>
+          {scalars.map(({ name, label }) => <option key={name} value={name}>{label}</option>)}
+          {plural.map(({ key, title }) => <option key={key} value={key}>{title}</option>)}
+        </select>
+        <button type="button" className="review-jump-end" onClick={() => {
+          const actions = document.getElementById("review-actions");
+          actions.focus({ preventScroll: true });
+          actions.scrollIntoView?.({ block: "end" });
+        }}>Review actions</button>
+      </nav>
       <fieldset disabled={busy} className="parse-sections">
         <legend className="parse-hidden">Profile fields</legend>
         {scalars.map(({ name, label, type, multiline }) => (
           <section key={name} className="parse-section" aria-labelledby={"parse-" + name}>
             <div className="parse-section-heading">
-              <h2 id={"parse-" + name}>{label}</h2>
+              <h2 tabIndex={-1} id={"parse-" + name}>{label}</h2>
               <Selection checked={Boolean(selected[name])} change={(checked) => select(name, checked)} name={"Update " + label} />
             </div>
             <div className="parse-compare">
@@ -196,7 +217,7 @@ export function ReviewDraft({ job, current, confirm, discard, busy, conflict, se
         {plural.map((group) => (
           <section key={group.key} className="parse-section" aria-labelledby={"parse-" + group.key}>
             <div className="parse-section-heading">
-              <h2 id={"parse-" + group.key}>{group.title}</h2>
+              <h2 tabIndex={-1} id={"parse-" + group.key}>{group.title}</h2>
               <Selection checked={Boolean(selected[group.key])} change={(checked) => select(group.key, checked)} name={"Replace " + group.title} />
             </div>
             <p className="parse-muted">Selecting this section replaces every current entry. Add current entries to combine them with your draft.</p>
@@ -211,7 +232,8 @@ export function ReviewDraft({ job, current, confirm, discard, busy, conflict, se
           </section>
         ))}
       </fieldset>
-      <div className="parse-review-bar">
+      <div className="parse-review-bar" id="review-actions" tabIndex={-1} role="group" aria-label="Confirmation controls">
+        <span className="parse-muted review-count" role="status">{selectedCount} selected</span>
         <Button variant="ghost" disabled={busy} onClick={discard}>Discard draft</Button>
         <Button type="submit" isLoading={busy} disabled={!selectedCount || conflict}>Confirm selected fields{selectedCount ? " (" + selectedCount + ")" : ""}</Button>
       </div>
