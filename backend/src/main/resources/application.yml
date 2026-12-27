@@ -83,6 +83,10 @@ logging:
     org.springframework.ai: OFF
     com.google.genai: OFF
 app:
+  application:
+    retention:
+      event-days: 90
+      max-days: 365
   resume:
     parsing:
       provider: ${RESUME_PARSING_PROVIDER:disabled}
