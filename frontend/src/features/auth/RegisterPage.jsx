@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Alert, Button, Input } from "../../components/index.js";
 import { normalizeApiError } from "../../services/errorNormalizer.js";
 import { registerRequest } from "./authApi.js";
@@ -20,7 +20,7 @@ export function RegisterPage() {
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [registeredData, setRegisteredData] = useState(null);
+  const navigate = useNavigate();
 
   function validateForm() {
     const errors = {};
@@ -51,13 +51,7 @@ export function RegisterPage() {
         password,
         role,
       });
-      setRegisteredData(
-        envelope?.data || {
-          email: email.trim().toLowerCase(),
-          role,
-          status: "PENDING_VERIFICATION",
-        }
-      );
+      navigate("/verify-email", { replace: true, state: { email: envelope?.data?.email || email.trim() } });
     } catch (error) {
       const normalized = normalizeApiError(error);
       if (Object.keys(normalized.fieldErrors).length > 0) {
@@ -67,33 +61,6 @@ export function RegisterPage() {
     } finally {
       setIsSubmitting(false);
     }
-  }
-
-  if (registeredData) {
-    return (
-      <div className="nk-auth-page">
-        <div className="nk-auth-box">
-          <header className="nk-auth-header">
-            <h1 className="nk-auth-title">Check your email</h1>
-            <p className="nk-auth-subtitle">
-              Your {registeredData.role === "RECRUITER" ? "recruiter" : "applicant"} account
-              has been created and is awaiting email verification.
-            </p>
-          </header>
-
-          <div className="nk-verify-notice">
-            <div className="nk-verify-notice__email">{registeredData.email}</div>
-
-            <Alert variant="info">
-              We sent a one-time verification link to your inbox. Verify your email address
-              before signing in.
-            </Alert>
-
-            <Link to="/login" className="nk-btn nk-btn--primary nk-btn--lg nk-btn--full">Continue to Sign In</Link>
-          </div>
-        </div>
-      </div>
-    );
   }
 
   return (

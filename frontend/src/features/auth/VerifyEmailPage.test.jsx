@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as authApi from "./authApi.js";
 import { VerifyEmailPage } from "./VerifyEmailPage.jsx";
@@ -56,8 +56,8 @@ describe("VerifyEmailPage", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Invalid or expired verification token");
   });
 
-  it("handles missing token query param without calling the API", () => {
-    const spy = vi.spyOn(authApi, "verifyEmailRequest");
+  it("accepts an email code with leading zeroes only on explicit submit", async () => {
+    const spy = vi.spyOn(authApi, "verifyEmailRequest").mockResolvedValueOnce({ success: true });
 
     render(
       <MemoryRouter initialEntries={["/verify-email"]}>
@@ -67,8 +67,11 @@ describe("VerifyEmailPage", () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByText("Verification failed")).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent("Verification token is missing from the link.");
     expect(spy).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByRole("textbox", { name: "Email" }), { target: { value: "fixture@example.invalid" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Verification code" }), { target: { value: "012345" } });
+    fireEvent.click(screen.getByRole("button", { name: "Verify email" }));
+    await screen.findByRole("heading", { name: "Email verified" });
+    expect(spy).toHaveBeenCalledExactlyOnceWith({ email: "fixture@example.invalid", code: "012345" });
   });
 });

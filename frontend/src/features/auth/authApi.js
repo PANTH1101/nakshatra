@@ -43,7 +43,12 @@ export async function currentUserRequest() {
  * POST /api/v1/auth/verify-email
  * Validates a one-time email verification token and activates the user account.
  */
-export async function verifyEmailRequest({ token }) {
-  const response = await apiClient.post("/api/v1/auth/verify-email", { token });
+export async function verifyEmailRequest(verification) {
+  const response = await apiClient.post("/api/v1/auth/verify-email", verification);
+  return response.data;
+}
+
+export async function resendVerificationRequest(email) {
+  const response = await apiClient.post("/api/v1/auth/resend-verification", { email });
   return response.data;
 }

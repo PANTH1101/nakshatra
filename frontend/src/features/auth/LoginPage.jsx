@@ -133,6 +133,7 @@ export function LoginPage() {
         <footer className="nk-auth-footer">
           <span>New to Nakshatra?</span>
           <Link to="/register">Create an account</Link>
+          <Link to="/verify-email">Verify email</Link>
         </footer>
       </div>
     </div>
