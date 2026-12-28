@@ -244,11 +244,11 @@ it("refreshes visibility from the server when the deadline passes", async () => 
   expect(read).toHaveBeenCalledTimes(2);
 });
 
-it("keeps applicants in the protected workspace and offers no apply action", async () => {
+it("keeps applicants in the protected workspace and links to the exact job application", async () => {
   mount("/applicant/jobs?location=Zürich", undefined, "APPLICANT");
   await screen.findByText(listing.title);
   link(listing.title);
-  await screen.findByText(/applications aren’t available/i);
+  expect(await screen.findByRole("link", { name: "Apply now" })).toHaveAttribute("href", "/applicant/jobs/" + id + "/apply");
   expect(screen.getByRole("link", { name: /back to results/i })).toHaveAttribute("href", "/applicant/jobs?location=Z%C3%BCrich");
   expect(screen.queryByRole("button", { name: /apply/i })).toBeNull();
 });
@@ -326,4 +326,19 @@ it("renders a minimum and a maximum independently without adding missing months"
   await screen.findByText("At least 6 months");
   await act(() => router.navigate("/jobs/" + id.slice(0, -1) + (id.endsWith("0") ? "1" : "0")));
   await screen.findByText("Up to 1 year");
+});
+
+it("renders marked responsibilities as a list and preserves the employer’s prose", async () => {
+  mount("/jobs/" + id, () => ({
+    ...detail, location: "• Bengaluru",
+    responsibilities: "Work across teams.\r\n• Design APIs\r\n- Review code\n* Document releases\nUse C++ and C#.",
+  }));
+  await screen.findByText("Bengaluru");
+  const section = screen.getByRole("heading", { name: "Responsibilities" }).closest("section");
+  expect(within(section).getByText("Work across teams.")).toBeInTheDocument();
+  expect(within(section).getAllByRole("listitem").map(item => item.textContent))
+    .toEqual(["Design APIs", "Review code", "Document releases"]);
+  expect(within(section).getByText("Use C++ and C#.")).toBeInTheDocument();
+  expect(within(screen.getByRole("complementary", { name: "Listing information" })).getByText("Posted"))
+    .toBeInTheDocument();
 });

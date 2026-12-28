@@ -1,0 +1,96 @@
+.submission-page {
+  width: min(100%, 1000px);
+  margin-inline: auto;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+  display: grid;
+  gap: clamp(20px, 3vw, 34px);
+  grid-template-columns: minmax(0, 1fr);
+}
+.submission-page > header { display: grid; gap: 9px; }
+.submission-page :is(h1,h2,h3,p,ul,ol) { margin: 0; }
+.submission-page h1 { font-size: clamp(1.75rem, 3vw, 2.45rem); line-height: 1.16; letter-spacing: -.045em; }
+.submission-page h2 { font-size: 1.18rem; letter-spacing: -.025em; line-height: 1.35; }
+.submission-page h3 { font-size: .96rem; margin-bottom: 5px; }
+.submission-page :is(p,time,li) { line-height: 1.65; color: var(--color-text-secondary); font-size: .94rem; }
+.submission-page p { white-space: pre-line; }
+.submission-page a:not(.nk-btn) { text-underline-offset: 4px; color: var(--color-text-primary); }
+.submission-page > a, .submission-context, .submission-loading, .submission-actions, .submission-paging {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.submission-page > a { width: fit-content; text-decoration: none; font-size: .9rem; }
+.submission-page > a:hover { text-decoration: underline; }
+.submission-page :focus-visible { outline: 3px solid #3b62ae; outline-offset: 3px; }
+.submission-page section {
+  border-top: 1px solid var(--color-border); padding-block: 24px;
+  display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr);
+}
+.submission-page > section { padding-bottom: 0; }
+.submission-actions { gap: 14px; font-size: .93rem; }
+.submission-page .submission-notice { background: #f5f8ef; padding: 22px; border: none; border-radius: 16px; }
+.submission-notice p { color: #42493b; }
+.submission-list, .submission-history { list-style: none; padding: 0; }
+.submission-list li { border-top: 1px solid var(--color-border); }
+.submission-list li:last-child { border-bottom: 1px solid var(--color-border); }
+.submission-list a {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center;
+  gap: 16px; padding: 22px 10px; text-decoration: none;
+}
+.submission-list a:hover { background: var(--color-surface-secondary); }
+.submission-list h2 { margin-block: 3px 7px; }
+.submission-list time, .submission-list p:last-child, .submission-history time { font-size: .84rem; }
+.submission-paging { justify-content: space-between; font-size: .9rem; }
+.submission-paging > * { padding: 9px 3px; }
+.submission-paging button { background: none; border: 0; color: var(--color-text-secondary); }
+.submission-status {
+  color: #27466f; background: #edf4ff; font-weight: 600; font-size: .82rem;
+  padding: 5px 11px; border-radius: 24px; width: fit-content; display: inline-block;
+}
+.submission-status[data-state="UNDER_REVIEW"] { color: #745000; background: #fff4d9; }
+.submission-status[data-state="SHORTLISTED"] { color: #20582e; background: #e8f6dc; }
+.submission-status[data-state="REJECTED"] { color: #9a2730; background: #fceff0; }
+.submission-status[data-state="WITHDRAWN"] { color: #454547; background: #eeeef0; }
+.submission-page select {
+  display: block; font: inherit; margin-top: 10px; width: min(100%, 32rem); border-radius: 10px;
+  padding: 10px; min-height: 44px; border: 1px solid var(--color-border-strong); background: white; color: inherit;
+}
+.submission-versions { display: grid; gap: 10px; border: 0; padding: 0; min-width: 0; margin: 0; }
+.submission-versions legend { margin-bottom: 12px; font-size: .94rem; font-weight: 600; }
+.submission-versions label {
+  cursor: pointer; display: flex; align-items: center; gap: 14px; padding: 16px;
+  border-radius: 12px; border: 1px solid var(--color-border);
+}
+.submission-versions label:has(:checked) { border-color: #222; background: #f7faef; }
+.submission-versions input { width: 18px; height: 18px; flex: none; accent-color: #111; }
+.submission-file { min-width: 0; }
+.submission-file p { margin-top: 4px; font-size: .86rem; }
+.submission-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(270px, 32%); gap: 6%; }
+.submission-layout aside { min-width: 0; }
+.submission-history li { display: grid; gap: 6px; position: relative; padding: 0 0 20px 24px; }
+.submission-history li:last-child { padding-bottom: 0; }
+.submission-history li::before {
+  content: ""; position: absolute; left: 1px; top: 10px; width: 9px; height: 9px;
+  background: #303034; border-radius: 50%;
+}
+.submission-history li:not(:last-child)::after {
+  content: ""; position: absolute; left: 5px; top: 24px; height: calc(100% - 18px); border-left: 1px solid #d4d4d8;
+}
+.submission-copy { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.submission-copy :is(p,li) { color: #424247; }
+.submission-copy ul { padding-inline-start: 22px; }
+.submission-copy div > h3 { margin-top: 10px; }
+.submission-entry + .submission-entry { margin-top: 12px; }
+.submission-page .nk-btn { max-width: 100%; }
+.submission-page .nk-btn span { min-width: 0; }
+.submission-page .nk-modal p + p { margin-top: 12px; }
+@media (max-width: 960px) {
+  .submission-layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .submission-layout aside { grid-row: 1; padding-bottom: 24px; }
+}
+@media (max-width: 600px) {
+  .submission-list a { grid-template-columns: minmax(0,1fr) auto; padding-inline: 0; gap: 8px; }
+  .submission-list a > div { grid-column: 1 / -1; }
+  .submission-actions > .nk-btn { width: 100%; }
+  .submission-page .submission-notice { padding: 16px; }
+  .submission-page select { font-size: 1rem; min-width: 0; }
+}

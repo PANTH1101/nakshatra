@@ -1,4 +1,4 @@
-import { Navigate, Outlet } from "react-router-dom";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { Spinner } from "../components/index.js";
 import { getPortalPathForRole } from "../utils/portal.js";
 import { AUTH_STATUS } from "./authContextValue.js";
@@ -10,6 +10,7 @@ import { useAuth } from "./useAuth.js";
  * Allows rendering guest routes if CHECK_FAILED occurs so manual sign-in remains accessible.
  */
 export function PublicOnlyRoute() {
+  const { state } = useLocation();
   const { status, user } = useAuth();
 
   if (status === AUTH_STATUS.INITIALIZING) {
@@ -29,7 +30,11 @@ export function PublicOnlyRoute() {
   }
 
   if (status === AUTH_STATUS.AUTHENTICATED && user?.role) {
-    return <Navigate to={getPortalPathForRole(user.role)} replace />;
+    // Session restoration can win the race with the login form's navigation.
+    const from = state?.from?.pathname;
+    const applying = user.role === "APPLICANT" && typeof from === "string" &&
+      /^\/applicant\/jobs\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\/apply$/i.test(from);
+    return <Navigate to={applying ? from : getPortalPathForRole(user.role)} replace />;
   }
 
   return <Outlet />;

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowUpRight, ChevronLeft, ChevronRight, SlidersHorizontal, X } from "lucide-react";
+import { ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, SlidersHorizontal, X } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Alert, Button, Input, Modal, Spinner } from "../../components/index.js";
 import { choices, facets, parseSearch, queryString, sortOptions, textLimits } from "./discoveryApi.js";
@@ -16,15 +16,18 @@ function Filters({ values, apply }) {
     {["employmentType", "workplaceType"].map(key =>
       <label key={key} className="nk-field">
         <span className="nk-field__label">{key === "employmentType" ? "Employment type" : "Workplace type"}</span>
-        <select name={key} defaultValue={values[key] || ""} className="nk-field__input">
-          <option value="">Any</option>
-          {Object.entries(choices[key]).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
-        </select>
+        <span className="job-choice">
+          <select name={key} defaultValue={values[key] || ""} className="nk-field__input">
+            <option value="">Any</option>
+            {Object.entries(choices[key]).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+          </select>
+          <ChevronDown size={16} aria-hidden="true" />
+        </span>
       </label>)}
     <Input name="skill" label="Required skill" maxLength={textLimits.skill} defaultValue={values.skill}
       placeholder="e.g. Java" hint="Use one exact skill name." />
-    <Button type="submit" variant="secondary">Apply filters</Button>
-    <Button variant="ghost" onClick={() => apply({ employmentType: "", workplaceType: "", skill: "" })}>Reset filters</Button>
+    <Button type="submit">Apply filters</Button>
+    <Button type="reset" variant="ghost" onClick={() => apply({ employmentType: "", workplaceType: "", skill: "" })}>Reset filters</Button>
   </form>;
 }
 
@@ -62,14 +65,15 @@ function Results({ path, search, values }) {
   }
   return <>
     <p className="result-count" role="status">
-      {data.totalElements.toLocaleString()} {data.totalElements === 1 ? "job" : "jobs"} · Page {data.page + 1} of {data.totalPages}
+      {data.totalElements.toLocaleString()} {data.totalElements === 1 ? "job" : "jobs"} found
+      {data.totalPages > 1 && <span> · Page {data.page + 1} of {data.totalPages}</span>}
     </p>
     <ul className="discovery-list" aria-label="Job results">
       {data.items.map(job => <li key={job.id}>
         <article>
-          <ListingHeader job={job}>
+          <ListingHeader job={job} summary>
             <h2><Link to={path + "/" + job.id + search}>{job.title}
-              <ArrowUpRight aria-hidden="true" size={20} />
+              <span className="listing-action" aria-hidden="true">View job <ArrowUpRight size={16} /></span>
             </Link></h2>
           </ListingHeader>
         </article>
@@ -93,13 +97,15 @@ export function DiscoveryPage() {
     navigate(path + queryString({ ...values, ...change, page: 0 }));
   }
   return <div className={"discovery" + (path === "/jobs" ? " public-width" : "")}>
-    <h1>Find jobs</h1>
-    <SearchBar key={canonical} path={path} values={values} />
+    <header className="discovery-hero">
+      <h1>Find your next job</h1>
+      <SearchBar key={canonical} path={path} values={values} />
+    </header>
     {invalid.length > 0 && <Alert variant="warning">Some search parameters were invalid or unsupported.{" "}
       <Link to={path + canonical} replace>Use valid filters only</Link></Alert>}
     <div className="discovery-body">
       <aside className="discovery-sidebar" aria-label="Job filters">
-        <h2>Filters</h2>
+        <h2><SlidersHorizontal size={19} aria-hidden="true" /> Filters</h2>
         <Filters key={canonical} values={values} apply={update} />
       </aside>
       <section className="discovery-results" aria-label="Search results">
@@ -108,9 +114,12 @@ export function DiscoveryPage() {
             <SlidersHorizontal size={16} aria-hidden="true" />Filters
           </Button>
           <label>Sort by
-            <select value={values.sort} onChange={e => update({ sort: e.target.value })}>
-              {Object.entries(sortOptions).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-            </select>
+            <span className="job-choice">
+              <select value={values.sort} onChange={e => update({ sort: e.target.value })}>
+                {Object.entries(sortOptions).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+              <ChevronDown aria-hidden="true" size={16} />
+            </span>
           </label>
         </div>
         {active.length > 0 && <div className="discovery-active" aria-label="Active search criteria" role="group">

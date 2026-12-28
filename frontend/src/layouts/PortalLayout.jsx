@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
-import { ArrowUpRight, BriefcaseBusiness, Files, House, LogOut, User } from "lucide-react";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { ArrowUpRight, BriefcaseBusiness, ClipboardList, Files, House, LogOut, User } from "lucide-react";
 import { useAuth } from "../app/useAuth.js";
 import { Button } from "../components/index.js";
 import { NavigationMenu, Wordmark } from "./Navigation.jsx";
@@ -20,6 +20,7 @@ function WorkspaceLinks({ variant }) {
         <NavLink to="/applicant/resumes"><Files aria-hidden="true" size={18} />My Resumes</NavLink>
       </>}
       {variant === "applicant" && <NavLink to="/applicant/jobs"><BriefcaseBusiness size={18} aria-hidden="true" />Find Jobs</NavLink>}
+      {variant === "applicant" && <NavLink to="/applicant/applications"><ClipboardList size={18} aria-hidden="true" />My Applications</NavLink>}
       {variant === "recruiter" && <Link to="/jobs">Browse jobs <ArrowUpRight size={16} aria-hidden="true" /></Link>}
       <Link className="workspace-home" to="/">Public home <ArrowUpRight size={16} aria-hidden="true" /></Link>
     </nav>
@@ -29,6 +30,10 @@ function WorkspaceLinks({ variant }) {
 export function PortalLayout({ portalLabel, variant }) {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const navigate = useNavigate();
+  const { state, pathname } = useLocation();
+  const returnJob = state?.applyJob;
+  const returnToJob = variant === "applicant" && ["/applicant/profile", "/applicant/resumes"].includes(pathname)
+    && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(returnJob);
   const { logout } = useAuth();
 
   async function handleSignOut() {
@@ -61,6 +66,8 @@ export function PortalLayout({ portalLabel, variant }) {
           </Button>
         </header>
         <main id="main" className="workspace-content" tabIndex={-1}>
+          {returnToJob && <Link className="nk-btn nk-btn--secondary nk-btn--sm" style={{ marginBottom: 18 }}
+            to={`/applicant/jobs/${returnJob}/apply`}>Return to application</Link>}
           <Outlet />
         </main>
       </div>

@@ -41,6 +41,21 @@ async function loadListing() {
   return { Component: ListingPage };
 }
 
+async function loadApplications() {
+  const { ApplicationsPage } = await import("../features/applicant/applications/ApplicationsPage.jsx");
+  return { Component: ApplicationsPage };
+}
+
+async function loadApplication() {
+  const { ApplicationPage } = await import("../features/applicant/applications/ApplicationPage.jsx");
+  return { Component: ApplicationPage };
+}
+
+async function loadApply() {
+  const { ApplyPage } = await import("../features/applicant/applications/ApplyPage.jsx");
+  return { Component: ApplyPage };
+}
+
 export const router = createBrowserRouter([
   {
     element: <PublicLayout />,
@@ -79,10 +94,9 @@ export const router = createBrowserRouter([
           },
           { path: "jobs", lazy: loadDiscovery },
           { path: "jobs/:jobId", lazy: loadListing },
-          {
-            path: "applications",
-            element: <PlaceholderPage title="My Applications" />,
-          },
+          { path: "jobs/:jobId/apply", lazy: loadApply },
+          { path: "applications", lazy: loadApplications },
+          { path: "applications/:applicationId", lazy: loadApplication },
           {
             path: "interviews",
             element: <PlaceholderPage title="Interviews" />,
