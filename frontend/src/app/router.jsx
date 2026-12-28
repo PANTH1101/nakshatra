@@ -31,6 +31,16 @@ async function loadEditor() {
   return { element: <JobPage edit /> };
 }
 
+async function loadRecruiterApplications() {
+  const { RecruiterApplicationsPage } = await import("../features/recruiter/applications/RecruiterApplicationsPage.jsx");
+  return { Component: RecruiterApplicationsPage };
+}
+
+async function loadRecruiterApplication() {
+  const { RecruiterApplicationPage } = await import("../features/recruiter/applications/RecruiterApplicationPage.jsx");
+  return { Component: RecruiterApplicationPage };
+}
+
 async function loadDiscovery() {
   const { DiscoveryPage } = await import("../features/discovery/DiscoveryPage.jsx");
   return { Component: DiscoveryPage };
@@ -131,6 +141,8 @@ export const router = createBrowserRouter([
           { path: "jobs/new", lazy: loadJob },
           { path: "jobs/:jobId", lazy: loadJob },
           { path: "jobs/:jobId/edit", lazy: loadEditor },
+          { path: "jobs/:jobId/applications", lazy: loadRecruiterApplications },
+          { path: "jobs/:jobId/applications/:applicationId", lazy: loadRecruiterApplication },
           {
             path: "candidates",
             element: <PlaceholderPage title="Candidate Pipeline" />,

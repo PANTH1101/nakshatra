@@ -32,8 +32,10 @@ const extensions = {
 
 export async function downloadAttachment(id, attachment, signal) {
   const response = await apiClient.get(path(id) + "/resume", { responseType: "blob", signal });
-  if (signal.aborted) return;
-  const blob = response.data;
+  if (!signal.aborted) saveApplicationAttachment(response.data, attachment);
+}
+
+export function saveApplicationAttachment(blob, attachment) {
   const type = blob?.type?.split(";")[0];
   if (!(blob instanceof Blob) || !Object.hasOwn(extensions, type) || type !== attachment.contentType ||
       !blob.size || blob.size !== attachment.sizeBytes) throw new Error("Invalid attachment");

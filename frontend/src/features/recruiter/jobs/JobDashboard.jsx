@@ -7,6 +7,7 @@ import { changeStatus, getJob, jobsPath, listJobs } from "./jobApi.js";
 import { employment, workplaces, statuses, editorValues, prepareJob } from "./jobModel.js";
 import { JobActions, JobConfirmation, JobDate, JobFeedback, JobLoading, JobStatus } from "./JobControls.jsx";
 import { useJobs, useJobMutation } from "./useJobs.js";
+import { applicationListPath } from "../applications/recruiterApplicationApi.js";
 import "./jobs.css";
 
 export function JobDashboard() {
@@ -114,7 +115,11 @@ function JobList({ status, page }) {
             <JobStatus job={job} />
             <div className="job-date"><span>Published</span><JobDate value={job.publishedAt} /></div>
             <div className="job-date"><span>Deadline</span><JobDate value={job.applicationDeadline} fallback="No deadline" /></div>
-            <JobActions job={job} onAction={ask} disabled={busy || blocked} />
+            <div className="job-application-actions">
+              {job.status !== "DRAFT" && <Link className="nk-btn nk-btn--secondary nk-btn--sm"
+                  to={applicationListPath(job.id)}>View applications</Link>}
+              <JobActions job={job} onAction={ask} disabled={busy || blocked} />
+            </div>
           </li>)}
         </ul>
         <nav className="jobs-pages" aria-label="Job pages">

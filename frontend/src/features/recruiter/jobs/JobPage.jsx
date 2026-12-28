@@ -8,6 +8,7 @@ import { JobEditor } from "./JobEditor.jsx";
 import { changeStatus, getJob, jobsPath } from "./jobApi.js";
 import { employment, workplaces, periods } from "./jobModel.js";
 import { useJobMutation, useJobs } from "./useJobs.js";
+import { applicationListPath } from "../applications/recruiterApplicationApi.js";
 import "./jobs.css";
 
 export function JobPage({ edit = false }) {
@@ -63,6 +64,8 @@ function JobDetail({ job, reload }) {
     <header className="jobs-heading">
       <div><JobStatus job={job} /><h1>{job.title}</h1><p>{job.companyDisplayName}</p></div>
       <div className="job-actions">
+        {job.status !== "DRAFT" && <Link className="nk-btn nk-btn--secondary nk-btn--sm"
+          to={applicationListPath(job.id)}>View applications</Link>}
         {job.status === "PUBLISHED" && <Button variant="secondary" disabled={busy || error?.status === 409}
           onClick={() => setClosing(true)}>Close</Button>}
         {job.status !== "CLOSED" && <Link className="nk-btn nk-btn--primary nk-btn--md" to={jobsPath + "/" + job.id + "/edit" + search}>Edit job</Link>}
