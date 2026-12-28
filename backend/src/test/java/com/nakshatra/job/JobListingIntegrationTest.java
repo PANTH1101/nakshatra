@@ -368,8 +368,9 @@ class JobListingIntegrationTest {
                 assertThat(original.totalElements()).isEqualTo(1);
                 assertThat(original.items()).hasSize(1);
                 var closed = writer.submit(() -> jdbc.update("""
-                        UPDATE app.jobs SET status = 'CLOSED', closed_at = clock_timestamp(),
-                            updated_at = clock_timestamp() WHERE id = ?::uuid
+                        WITH closure AS MATERIALIZED (SELECT clock_timestamp() AS occurred_at)
+                        UPDATE app.jobs SET status = 'CLOSED', closed_at = closure.occurred_at,
+                            updated_at = closure.occurred_at FROM closure WHERE id = ?::uuid
                         """, id));
                 try {
                     assertThat(closed.get(5, TimeUnit.SECONDS)).isEqualTo(1);
