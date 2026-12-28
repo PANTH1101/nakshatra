@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { existingApplication } from "./applicationApi.js";
 import { normalizeApiError } from "../../../services/errorNormalizer.js";
 
 // Each screen is keyed by its route ID or page. Nothing survives a route change.
@@ -21,6 +22,11 @@ export function useApplication(load) {
     setAttempt(n => n + 1);
   }
   return { ...result, reload };
+}
+
+export function useApplicationEntry(jobId) {
+  const lookup = useCallback(signal => existingApplication(jobId, signal), [jobId]);
+  return useApplication(lookup);
 }
 
 // One explicit attempt. Never retry writes, even after an unknown network outcome.

@@ -1,16 +1,19 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, FileText } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, FileText, LockKeyhole, UserRound } from "lucide-react";
+import { useAuth } from "../../../app/useAuth.js";
 import { Alert, Button } from "../../../components/index.js";
 import { useDiscovery } from "../../discovery/useDiscovery.js";
 import { getProfile } from "../profile/profileApi.js";
 import { listResumes } from "../resumes/resumeApi.js";
 import { submitApplication } from "./applicationApi.js";
-import { useAction, useApplication } from "./useApplication.js";
+import { useAction, useApplication, useApplicationEntry } from "./useApplication.js";
+import { DuplicateApplicationLink } from "./ApplicationEntry.jsx";
 import { RequestState } from "./ApplicationState.jsx";
 import { FileSummary, ResumeLibrary } from "./ResumeChoice.jsx";
 import { ProfileSnapshot } from "./Snapshots.jsx";
 import "./applications.css";
+import "../../workspace.css";
 
 async function prerequisites(signal) {
   const [profile, library] = await Promise.all([
@@ -25,7 +28,7 @@ async function prerequisites(signal) {
 
 function Privacy() {
   return <section className="submission-notice">
-    <h2>What happens when you submit?</h2>
+    <h2 className="workspace-label"><LockKeyhole size={18} aria-hidden="true" /> What happens when you submit?</h2>
     <p>This preview shows your current information. On submission, Nakshatra captures the saved profile details
       shown here and the job listing, and attaches an independent private copy of this resume for the recruiter.
       The file may contain contact details or other personal information.</p>
@@ -36,9 +39,13 @@ function Privacy() {
   </section>;
 }
 
+function isDuplicate(failure) {
+  return failure.status === 409 && /already applied/i.test(failure.message);
+}
+
 function submissionProblem({ status, message }) {
   if (status === 409) {
-    if (/already applied/i.test(message)) return "You’ve already applied to this job. Check My Applications for your submission.";
+    if (isDuplicate({ status, message })) return "You’ve already applied to this job.";
     if (/no longer accepting/i.test(message)) return "This job has closed or its deadline has passed.";
     if (/profile/i.test(message)) return "Complete your profile with a valid full name before applying.";
     if (/resume/i.test(message)) return "That version changed. Reload and choose a resume version again.";
@@ -57,6 +64,21 @@ function Preparation({ job }) {
   const [review, setReview] = useState(false);
   const [failure, setFailure] = useState(null);
   const { pending, run } = useAction();
+  const stepHeading = useRef(null);
+  const focusStep = useRef(false);
+
+  useEffect(() => {
+    if (focusStep.current && stepHeading.current) {
+      stepHeading.current.focus();
+      focusStep.current = false;
+    }
+  }, [review]);
+
+  function changeStep(next) {
+    focusStep.current = true;
+    setReview(next);
+  }
+
   function refresh() {
     setFailure(null);
     setChoice({});
@@ -75,47 +97,62 @@ function Preparation({ job }) {
     }, setFailure);
   }
   return <>
+    <ol className="workspace-steps" aria-label="Application progress">
+      <li aria-current={!review ? "step" : undefined}>
+        <span aria-hidden="true">{review ? <Check size={14} /> : "1"}</span> Choose resume
+      </li>
+      <li aria-current={review ? "step" : undefined}>
+        <span aria-hidden="true">2</span> Review and submit
+      </li>
+    </ol>
     {failure && (failure.status === 401 || failure.status === 403
       ? <RequestState error={failure} />
       : <Alert variant="danger">
         <p>{submissionProblem(failure)}</p>
         <div className="submission-actions">
-          <Link to="/applicant/applications">My Applications</Link>
-          {!/already applied|no longer accepting/i.test(failure.message) &&
+          {isDuplicate(failure) ? <DuplicateApplicationLink jobId={job.id} />
+            : <Link to="/applicant/applications">My Applications</Link>}
+          {!isDuplicate(failure) && !/no longer accepting/i.test(failure.message) &&
             <Button size="sm" variant="secondary" onClick={refresh}>Reload and review</Button>}
         </div>
       </Alert>)}
-    {!review ? <>
-      <section>
-        <h2>Applicant profile</h2>
-        {ready ? <p>{profile.fullName} · {profileLink}</p>
-          : <p role="status">Save your full name in My Profile before applying. {profileLink}</p>}
-      </section>
-      <section>
-        <h2>Choose your resume</h2>
+    {!review ? <div className="workspace-split workspace-prepare">
+      <section className="workspace-card">
+        <h2 ref={stepHeading} tabIndex={-1}>Choose your resume</h2>
+        <p>Select the exact version you want to send to the recruiter.</p>
         <ResumeLibrary resumes={resumes} selected={choice} select={resume => setChoice({ resume })}
           choose={version => setChoice({ resume, version })} refresh={refresh} />
+        <div className="submission-actions">
+          <Button disabled={!ready || !version} onClick={() => changeStep(true)}>
+            Review application <ArrowRight size={16} aria-hidden="true" />
+          </Button>
+          {filesLink}
+        </div>
       </section>
-      <div className="submission-actions">
-        <Button disabled={!ready || !version} onClick={() => setReview(true)}>Review application <ArrowRight size={16} /></Button>
-        {filesLink}
+      <section className="workspace-card workspace-accent">
+        <h2 className="workspace-label"><UserRound size={18} aria-hidden="true" /> Applicant profile</h2>
+        {ready ? <p className="workspace-person">{profile.fullName}</p>
+          : <p role="status">Save your full name in My Profile before applying.</p>}
+        {profileLink}
+      </section>
+    </div> : <>
+      <div className="workspace-split">
+        <section className="workspace-card">
+          <h2 ref={stepHeading} tabIndex={-1}>Profile shared with the recruiter</h2>
+          <ProfileSnapshot profile={profile} />
+        </section>
+        <section className="workspace-card workspace-accent">
+          <h2 className="workspace-label"><FileText size={18} aria-hidden="true" /> Selected resume</h2>
+          <p>{resume.displayName}</p>
+          <FileSummary file={version} />
+        </section>
       </div>
-    </> : <>
-      <section>
-        <h2>Selected resume</h2>
-        <p>{resume.displayName}</p>
-        <FileSummary file={version} />
-      </section>
-      <section>
-        <h2>Profile shared with the recruiter</h2>
-        <ProfileSnapshot profile={profile} />
-      </section>
       <Privacy />
-      <div className="submission-actions">
+      <div className="submission-actions workspace-submit">
         {!failure && <Button onClick={submit} isLoading={pending}>
           {pending ? "Submitting application…" : "Submit application"}
         </Button>}
-        {!failure && <Button disabled={pending} variant="secondary" onClick={() => setReview(false)}>
+        {!failure && <Button disabled={pending} variant="secondary" onClick={() => changeStep(false)}>
           Change selection
         </Button>}
         {profileLink}{filesLink}
@@ -130,16 +167,30 @@ function Apply({ jobId }) {
   if (!data || status != null) return <RequestState label="Loading job" error={status == null ? null : { status }}
     retry={retry} missing={<Alert>The job has closed, expired or is unavailable. <Link to="/applicant/jobs">Find jobs</Link></Alert>} />;
   return <>
-    <Link to={"/applicant/jobs/" + jobId}><ArrowLeft size={16} /> Back to job</Link>
-    <header><p>{data.companyDisplayName}</p><h1>{data.title}</h1></header>
+    <Link className="workspace-back" to={"/applicant/jobs/" + jobId}>
+      <ArrowLeft size={16} aria-hidden="true" /> Back to job
+    </Link>
+    <header className="workspace-hero">
+      <span className="workspace-emblem"><FileText size={22} aria-hidden="true" /></span>
+      <div><p>{data.companyDisplayName}</p><h1>{data.title}</h1></div>
+    </header>
     <Preparation job={data} />
   </>;
 }
 
+function ApplicationGate({ jobId }) {
+  const { data, error, reload } = useApplicationEntry(jobId);
+  if (!data) return <RequestState label="Checking application status" error={error} retry={reload} />;
+  if (data.applicationId) return <Alert>
+    You’ve already applied to this job. <Link to={"/applicant/applications/" + data.applicationId}>View application</Link>
+  </Alert>;
+  return <Apply jobId={jobId} />;
+}
+
 export function ApplyPage() {
   const { jobId } = useParams();
-  return <div className="submission-page">
-    <p className="submission-context"><FileText size={17} aria-hidden="true" /> Job application</p>
-    <Apply jobId={jobId} key={jobId} />
+  const { user } = useAuth();
+  return <div className="submission-page workflow-workspace">
+    <ApplicationGate jobId={jobId} key={user.userId + "/" + jobId} />
   </div>;
 }

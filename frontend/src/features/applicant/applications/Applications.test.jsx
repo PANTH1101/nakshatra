@@ -17,6 +17,7 @@ const mine = "/applicant/applications";
 const list = "/api/v1" + mine;
 const submit = "/api/v1/applicant/jobs/" + job + "/applications";
 const item = list + "/first";
+const lookup = submit.slice(0, -1);
 const detailPath = mine + "/first";
 const uploaded = "2026-08-16T10:30:00Z";
 const jobSnapshot = { id: job, companyDisplayName: "Orchard Labs", title: "Test developer",
@@ -43,7 +44,7 @@ function mount(route = applyPath, overrides = {}, role = "APPLICANT") {
     "/api/v1/applicant/resumes": { resumes: [resume, { ...resume, displayName: "Design", id: "design" }] },
     "/api/v1/applicant/resumes/library": { resume, versions: [docx, pdf] },
     "/api/v1/applicant/resumes/design": { resume: { ...resume, id: "design" }, versions: [docx] },
-    [submit]: detail, [list]: page, [item]: detail, ...overrides,
+    [lookup]: { applicationId: null }, [submit]: detail, [list]: page, [item]: detail, ...overrides,
   };
   apiClient.defaults.adapter = async config => {
     const { url, method, data, params } = config;
@@ -162,6 +163,22 @@ it.each([
   fireEvent.click(button("Submit application"));
   expect(await screen.findByRole("alert")).toHaveTextContent(visible);
   expect(calls.filter(call => call.url === submit)).toHaveLength(1);
+});
+
+it("offers the existing application without loading preparation on a direct revisit", async () => {
+  const { calls } = mount(applyPath, { [lookup]: { applicationId: detail.id } });
+  expect(await screen.findByRole("link", { name: "View application" })).toHaveAttribute("href", detailPath);
+  expect(screen.queryByRole("button", { name: "Review application" })).toBeNull();
+  expect(calls.map(call => call.url)).toEqual([lookup]);
+});
+
+it("finds the existing application when a concurrent submission wins", async () => {
+  const lookupResult = vi.fn().mockReturnValueOnce({ applicationId: null }).mockReturnValue({ applicationId: detail.id });
+  mount(applyPath, { [lookup]: lookupResult, [submit]: () => deny(409, "Already applied to this job") });
+  await review();
+  fireEvent.click(button("Submit application"));
+  expect(await screen.findByRole("link", { name: "View application" })).toHaveAttribute("href", detailPath);
+  expect(lookupResult).toHaveBeenCalledTimes(2);
 });
 
 it("makes a single write while pending and after a lost response", async () => {

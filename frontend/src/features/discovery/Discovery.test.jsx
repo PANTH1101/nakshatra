@@ -34,7 +34,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function mount(path = "/jobs", read = url => url.startsWith(root + "/") ? detail : results(), role = null) {
+function mount(path = "/jobs", read = url => url.startsWith(root + "/") ? detail : results(), role = null, applicationId = null) {
   const calls = [];
   apiClient.defaults.adapter = async config => {
     try {
@@ -44,7 +44,8 @@ function mount(path = "/jobs", read = url => url.startsWith(root + "/") ? detail
         data = { userId: "test", role, roles: [role] };
       } else {
         calls.push(config);
-        data = await read(config.url);
+        data = config.url === "/api/v1/applicant/jobs/" + id + "/application"
+          ? { applicationId } : await read(config.url);
       }
       return { config, status: 200, headers: {}, data: { success: true, data } };
     } catch (cause) {
@@ -253,6 +254,13 @@ it("keeps applicants in the protected workspace and links to the exact job appli
   expect(screen.queryByRole("button", { name: /apply/i })).toBeNull();
 });
 
+it("links applicants back to the existing application instead of offering a second submission", async () => {
+  mount("/applicant/jobs/" + id, undefined, "APPLICANT", "saved-application");
+  expect(await screen.findByRole("link", { name: "View application" }))
+    .toHaveAttribute("href", "/applicant/applications/saved-application");
+  expect(screen.queryByRole("link", { name: "Apply now" })).toBeNull();
+});
+
 it("lets a recruiter view a public role and return to My Jobs without listing controls", async () => {
   mount("/jobs/" + id, undefined, "RECRUITER");
   await screen.findByText("Job description");
@@ -326,4 +334,19 @@ it("renders a minimum and a maximum independently without adding missing months"
   await screen.findByText("At least 6 months");
   await act(() => router.navigate("/jobs/" + id.slice(0, -1) + (id.endsWith("0") ? "1" : "0")));
   await screen.findByText("Up to 1 year");
+});
+
+it("renders marked responsibilities as a list and preserves the employer’s prose", async () => {
+  mount("/jobs/" + id, () => ({
+    ...detail, location: "• Bengaluru",
+    responsibilities: "Work across teams.\r\n• Design APIs\r\n- Review code\n* Document releases\nUse C++ and C#.",
+  }));
+  await screen.findByText("Bengaluru");
+  const section = screen.getByRole("heading", { name: "Responsibilities" }).closest("section");
+  expect(within(section).getByText("Work across teams.")).toBeInTheDocument();
+  expect(within(section).getAllByRole("listitem").map(item => item.textContent))
+    .toEqual(["Design APIs", "Review code", "Document releases"]);
+  expect(within(section).getByText("Use C++ and C#.")).toBeInTheDocument();
+  expect(within(screen.getByRole("complementary", { name: "Listing information" })).getByText("Posted"))
+    .toBeInTheDocument();
 });

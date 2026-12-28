@@ -13,6 +13,11 @@ export async function application(id, signal) {
   return (await apiClient.get(path(id), { signal })).data.data;
 }
 
+export async function existingApplication(jobId, signal) {
+  const path = "/api/v1/applicant/jobs/" + encodeURIComponent(jobId) + "/application";
+  return (await apiClient.get(path, { signal })).data.data;
+}
+
 export async function submitApplication(jobId, resumeId, resumeVersionId) {
   const response = await apiClient.post("/api/v1/applicant/jobs/" + encodeURIComponent(jobId) + "/applications",
     { resumeId, resumeVersionId });
