@@ -9,6 +9,7 @@ import com.nakshatra.application.entity.ApplicationStatus;
 import com.nakshatra.application.service.SubmissionService;
 import com.nakshatra.job.dto.JobWrite;
 import java.net.URI;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import com.nakshatra.common.response.ApiResponse;
 import com.nakshatra.job.dto.JobResponse.Page;
@@ -41,6 +42,16 @@ public class ApplicantApplicationController {
         var result = submissions.submit(actor, jobId, request);
         return ResponseEntity.created(URI.create("/api/v1/applicant/applications/" + result.id()))
                 .body(ApiResponse.success("Application submitted", result));
+    }
+
+    public record ApplicationReference(UUID applicationId) {}
+
+    @GetMapping("/jobs/{jobId}/application")
+    public ResponseEntity<ApiResponse<ApplicationReference>> existingApplication(@AuthenticationPrincipal UUID actor,
+                                                                                 @PathVariable UUID jobId) {
+        var reference = new ApplicationReference(applications.existingApplication(actor, jobId));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(ApiResponse.success("Application lookup complete", reference));
     }
 
     @GetMapping("/applications")

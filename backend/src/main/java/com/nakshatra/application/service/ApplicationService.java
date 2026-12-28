@@ -45,6 +45,11 @@ public class ApplicationService {
         return applications.detail(actor, id);
     }
 
+    @Transactional(readOnly = true)
+    public UUID existingApplication(UUID actor, UUID job) {
+        return applications.existingApplication(actor, job);
+    }
+
     @Transactional
     public Detail transition(Scope actor, UUID id, long expected, ApplicationStatus next) {
         if (actor.recruiter()) jobs.findOwned(actor.actor(), actor.jobId(), true).orElseThrow(ApplicationRepository::missing);

@@ -646,15 +646,49 @@ class ApplicationIntegrationTest {
 
 
 
-    private int postStatus() throws Exception {
+    private int postStatus(String selectedVersion) throws Exception {
         var req = HttpRequest.newBuilder(URI.create(client.getRootUri()+submitPath())).header("Cookie", applicant.cookie())
                 .header(WRITE,"XMLHttpRequest").header("Content-Type","application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(selection)).build();
+                .POST(HttpRequest.BodyPublishers.ofString(selectedVersion)).build();
         return http.send(req,HttpResponse.BodyHandlers.discarding()).statusCode();
     }
 
     @Test
+    void existingApplicationIsOwnerScopedAndSecondVersionCannotReapplyAfterWithdrawal() throws Exception {
+        assertThat(db.queryForObject("""
+                SELECT count(*) FROM pg_constraint
+                WHERE conrelid='app.job_applications'::regclass AND contype='u' AND convalidated
+                  AND pg_get_constraintdef(oid)='UNIQUE (job_id, applicant_id)'
+                """, Integer.class)).isOne();
+        assertThat(db.queryForObject("""
+                SELECT count(*) FROM public.flyway_schema_history WHERE version='12' AND success
+                """, Integer.class)).isOne();
+
+        var lookup = submitPath().substring(0, submitPath().length() - 1);
+        assertThat(api(applicant, "GET", lookup, null, 200).path("applicationId").isNull()).isTrue();
+        api(owner, "GET", lookup, null, 403);
+        api(null, "GET", lookup, null, 401);
+        var second = upload("/" + resume + "/versions", "Other.docx", ResumeDocuments.DOCX,
+                ResumeDocuments.docx()).path("id").asText();
+        assertThat(second).isNotEqualTo(version);
+        var id = submit();
+        var otherVersion = select(resume, second);
+        api(applicant, "POST", submitPath(), otherVersion, 409);
+        api(applicant, "POST", MINE + "/" + id + "/withdraw", revision(0), 200);
+        api(applicant, "POST", submitPath(), otherVersion, 409);
+        assertThat(api(applicant, "GET", lookup, null, 200).path("applicationId").asText()).isEqualTo(id);
+        assertThat(api(login(Role.APPLICANT), "GET", lookup, null, 200).path("applicationId").isNull()).isTrue();
+        assertThat(api(applicant, "GET", MINE, null, 200).path("items")).hasSize(1);
+        assertThat(api(owner, "GET", queue(), null, 200).path("items")).hasSize(1);
+        assertThat(count("job_applications")).isOne();
+        assertThat(count("job_application_attachments")).isOne();
+    }
+
+    @Test
     void simultaneousSubmissionsAcrossTheStorageBoundaryHaveOneWinner() throws Exception {
+        var second = upload("/" + resume + "/versions", "Concurrent.docx", ResumeDocuments.DOCX,
+                ResumeDocuments.docx()).path("id").asText();
+        assertThat(second).isNotEqualTo(version);
         var writers = new CountDownLatch(2);
         doAnswer(call -> {
             call.callRealMethod();
@@ -663,8 +697,8 @@ class ApplicationIntegrationTest {
             return null;
         }).when(storage).store(startsWith(ResumeStorage.APPLICATION_PREFIX),any(byte[].class),anyString());
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            var left = executor.submit(this::postStatus);
-            var right = executor.submit(this::postStatus);
+            var left = executor.submit(() -> postStatus(selection));
+            var right = executor.submit(() -> postStatus(select(resume, second)));
             assertThat(java.util.List.of(left.get(20,TimeUnit.SECONDS),right.get(20,TimeUnit.SECONDS)))
                     .containsExactlyInAnyOrder(201,409);
         }
@@ -992,7 +1026,7 @@ class ApplicationIntegrationTest {
             executeErasure(applicant.id(), approval);
             return null;
         }).when(storage).store(startsWith(ResumeStorage.APPLICATION_PREFIX), any(byte[].class), anyString());
-        assertThat(postStatus()).isEqualTo(403);
+        assertThat(postStatus(selection)).isEqualTo(403);
         api(applicant, "GET", MINE, null, 401);
         assertThat(client.postForEntity("/api/v1/auth/login",credentials,String.class).getStatusCode().value()).isEqualTo(401);
         assertThat(count("job_applications")).isZero();
@@ -1035,7 +1069,7 @@ class ApplicationIntegrationTest {
             call.callRealMethod();
             return null;
         }).when(storage).store(startsWith(ResumeStorage.APPLICATION_PREFIX), any(byte[].class), anyString());
-        assertThat(postStatus()).isEqualTo(503);
+        assertThat(postStatus(selection)).isEqualTo(503);
         String key = delayed.get();
         assertThat(count("job_applications")).isZero();
         assertThat(storage.exists(key)).isTrue();
@@ -1104,7 +1138,7 @@ class ApplicationIntegrationTest {
                     result.next();
                     blocker = result.getInt(1);
                 }
-                var submit = pool.submit(this::postStatus);
+                var submit = pool.submit(() -> postStatus(selection));
                 java.util.concurrent.Future<Boolean> inventory;
                 try {
                     awaitBlockedWriter(blocker);
@@ -1217,7 +1251,7 @@ class ApplicationIntegrationTest {
             call.callRealMethod();
             return null;
         }).when(storage).store(startsWith(ResumeStorage.APPLICATION_PREFIX), any(byte[].class), anyString());
-        assertThat(postStatus()).isEqualTo(503);
+        assertThat(postStatus(selection)).isEqualTo(503);
         assertThat(storage.exists(late.get())).isTrue();
         var acknowledged = privacy.verifyCompletion(applicant.id(),ticket);
         assertThat(acknowledged.writersSettled()).isTrue();
@@ -1333,7 +1367,7 @@ class ApplicationIntegrationTest {
                 String.class,version);
         doThrow(new java.net.SocketTimeoutException()).doCallRealMethod().when(storage)
                 .store(startsWith(ResumeStorage.APPLICATION_PREFIX),any(byte[].class),anyString());
-        assertThat(postStatus()).isEqualTo(503);
+        assertThat(postStatus(selection)).isEqualTo(503);
         UUID key = db.queryForObject("SELECT object_key FROM app.job_application_upload_staging", UUID.class);
         String path = ResumeStorage.applicationKey(key);
         expireReservations();

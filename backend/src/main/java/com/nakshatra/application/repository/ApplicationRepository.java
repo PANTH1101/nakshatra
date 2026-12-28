@@ -51,6 +51,13 @@ public class ApplicationRepository {
                 Boolean.class, actor, job);
     }
 
+    public UUID existingApplication(UUID actor, UUID job) {
+        return db.query("""
+                SELECT id FROM app.job_applications
+                WHERE applicant_id=? AND job_id=? AND history_until > statement_timestamp()
+                """, (row, index) -> row.getObject("id", UUID.class), actor, job).stream().findFirst().orElse(null);
+    }
+
     private String encode(Object data) {
         try {
             return mapper.writeValueAsString(data);
