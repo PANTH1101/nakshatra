@@ -6,6 +6,7 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.Locale;
 
 /**
  * Shared opaque token generation and SHA-256 hashing helpers for auth services.
@@ -22,6 +23,10 @@ final class TokenCodec {
         var bytes = new byte[TOKEN_BYTE_LENGTH];
         SECURE_RANDOM.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    static String generateNumericCode() {
+        return String.format(Locale.ROOT, "%06d", SECURE_RANDOM.nextInt(1_000_000));
     }
 
     static String sha256Hex(String rawToken) {

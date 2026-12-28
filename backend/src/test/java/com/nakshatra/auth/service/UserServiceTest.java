@@ -84,16 +84,18 @@ class UserServiceTest {
         ArgumentCaptor<String> rawTokenCaptor = ArgumentCaptor.forClass(String.class);
         verify(emailService).sendVerificationEmail(eq("applicant@example.com"), rawTokenCaptor.capture());
         String rawToken = rawTokenCaptor.getValue();
-        assertThat(rawToken).isNotBlank();
+        assertThat(rawToken).matches("[0-9]{6}");
 
         ArgumentCaptor<UserVerificationToken> tokenCaptor = ArgumentCaptor.forClass(UserVerificationToken.class);
         verify(verificationTokenRepository).saveAndFlush(tokenCaptor.capture());
         UserVerificationToken savedToken = tokenCaptor.getValue();
-        assertThat(savedToken.getTokenHash()).isEqualTo(EmailVerificationService.sha256Hex(rawToken));
+        assertThat(savedToken.getTokenHash()).startsWith("otp:");
+        assertThat(org.springframework.security.crypto.bcrypt.BCrypt.checkpw(rawToken,
+                savedToken.getTokenHash().substring(4))).isTrue();
         assertThat(savedToken.getTokenHash()).isNotEqualTo(rawToken);
         assertThat(savedToken.getExpiresAt())
-                .isAfterOrEqualTo(before.plus(Duration.ofHours(24)))
-                .isBeforeOrEqualTo(after.plus(Duration.ofHours(24)));
+                .isAfterOrEqualTo(before.plus(Duration.ofMinutes(10)))
+                .isBeforeOrEqualTo(after.plus(Duration.ofMinutes(10)));
     }
 
     @Test

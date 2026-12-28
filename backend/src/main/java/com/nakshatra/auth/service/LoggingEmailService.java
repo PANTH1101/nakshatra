@@ -11,7 +11,7 @@ public class LoggingEmailService implements EmailService {
     private static final Logger log = LoggerFactory.getLogger(LoggingEmailService.class);
 
     @Override
-    public void sendVerificationEmail(String toEmail, String rawVerificationToken) {
+    public void sendVerificationEmail(String toEmail, String verificationCode) {
         log.info("SMTP is not configured; skipping verification email dispatch");
     }
 

@@ -1,7 +1,6 @@
 package com.nakshatra.auth.controller;
 
 import com.nakshatra.auth.config.SessionAuthenticationFilter;
-import org.springframework.web.bind.annotation.GetMapping;
 import com.nakshatra.auth.dto.ForgotPasswordRequest;
 import com.nakshatra.auth.dto.LoginRequest;
 import com.nakshatra.auth.dto.LoginResponse;
@@ -20,8 +19,13 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.Objects;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -35,14 +39,18 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Authentication", description = "User registration, email verification, login, session restoration, and logout")
 public class AuthController {
 
+    private static final Logger log = LoggerFactory.getLogger(AuthController.class);
+    private final ThreadPoolExecutor verificationResends;
     private final UserService userService;
     private final EmailVerificationService emailVerificationService;
     private final PasswordResetService passwordResetService;
 
     public AuthController(
+            ThreadPoolExecutor verificationResends,
             UserService userService,
             EmailVerificationService emailVerificationService,
             PasswordResetService passwordResetService) {
+        this.verificationResends = verificationResends;
         this.userService = Objects.requireNonNull(userService, "userService must not be null");
         this.emailVerificationService = Objects.requireNonNull(
                 emailVerificationService, "emailVerificationService must not be null");
@@ -81,27 +89,42 @@ public class AuthController {
     }
 
     @PostMapping("/verify-email")
-    @Operation(summary = "Verify user email", description = "Validates the one-time verification token and activates the user account.")
+    @Operation(summary = "Verify user email", description = "Validates an emailed verification code or an existing link token and activates the account.")
     @ApiResponses({
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Email verified successfully"),
-        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Invalid, used, or expired verification token")
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Invalid, used, or expired verification code or token")
     })
     public ResponseEntity<ApiResponse<Void>> verifyEmail(@Valid @RequestBody VerifyEmailRequest request) {
-        emailVerificationService.verifyEmail(request.token());
+        if (request.token() != null) {
+            emailVerificationService.verifyEmail(request.token());
+        } else {
+            emailVerificationService.verifyCode(request.email(), request.code());
+        }
         return ResponseEntity.ok(
                 ApiResponse.success("Email verified successfully. You can now log in.", null));
     }
 
     @PostMapping("/resend-verification")
-    @Operation(summary = "Resend verification email", description = "Invalidates any active verification token for the pending account and sends a new 24-hour token.")
+    @Operation(summary = "Resend verification email", description = "Issues a new verification code for an eligible pending account.")
     @ApiResponses({
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Generic confirmation returned regardless of email registration or verification state"),
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Missing or invalid email format")
     })
     public ResponseEntity<ApiResponse<Void>> resendVerification(@Valid @RequestBody ResendVerificationRequest request) {
-        emailVerificationService.resendVerification(request.email());
+        try {
+            verificationResends.execute(() -> {
+                try {
+                    emailVerificationService.resendVerification(request.email());
+                } catch (RuntimeException failure) {
+                    // The service transaction rolls back. Never include the email or code in logs.
+                    log.warn("Verification resend failed ({})", failure.getClass().getSimpleName());
+                }
+            });
+        } catch (RejectedExecutionException busy) {
+            log.warn("Verification resend queue is full or shutting down");
+        }
         return ResponseEntity.ok(ApiResponse.success(
-                "If this email is registered and not yet verified, a new verification email has been sent.",
+                "If this email is registered and not yet verified, a new verification code will be sent when eligible.",
                 null));
     }
 

@@ -119,8 +119,8 @@ class AuthRegistrationIntegrationTest {
         var tokens = verificationTokenRepository.findAllByUserIdAndUsedAtIsNull(savedUser.getId());
         assertThat(tokens).hasSize(1);
         assertThat(tokens.getFirst().getExpiresAt())
-                .isAfter(Instant.now().plus(Duration.ofHours(23)))
-                .isBeforeOrEqualTo(Instant.now().plus(Duration.ofHours(24)).plusSeconds(10));
+                .isAfter(Instant.now().plus(Duration.ofMinutes(9)))
+                .isBeforeOrEqualTo(Instant.now().plus(Duration.ofMinutes(10)).plusSeconds(10));
     }
 
     @Test

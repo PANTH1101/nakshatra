@@ -119,7 +119,6 @@ app:
   mail:
     from: ${MAIL_FROM:${MAIL_USERNAME:no-reply@nakshatra.local}}
     from-name: Nakshatra
-    verification-base-url: ${APP_VERIFICATION_BASE_URL:http://localhost:5173/verify-email}
     password-reset-base-url: ${APP_PASSWORD_RESET_BASE_URL:http://localhost:5173/reset-password}
   oauth2:
     google:
@@ -142,6 +141,9 @@ app:
       login:
         capacity: ${RATE_LIMIT_LOGIN_CAPACITY:20}
         refill-seconds: ${RATE_LIMIT_LOGIN_REFILL_SECONDS:900}
+      verify-email:
+        capacity: ${RATE_LIMIT_VERIFY_EMAIL_CAPACITY:20}
+        refill-seconds: ${RATE_LIMIT_VERIFY_EMAIL_REFILL_SECONDS:900}
       resend-verification:
         capacity: ${RATE_LIMIT_RESEND_CAPACITY:3}
         refill-seconds: ${RATE_LIMIT_RESEND_REFILL_SECONDS:3600}

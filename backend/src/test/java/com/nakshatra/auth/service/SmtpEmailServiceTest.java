@@ -13,8 +13,6 @@ import jakarta.mail.internet.MimeMessage;
 import java.util.Properties;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -36,7 +34,6 @@ class SmtpEmailServiceTest {
                 presentProvider,
                 "sender@gmail.com",
                 "Nakshatra",
-                "http://localhost:5173/verify-email",
                 "http://localhost:5173/reset-password");
         assertThat(smtpSelected).isInstanceOf(SmtpEmailService.class);
 
@@ -47,7 +44,6 @@ class SmtpEmailServiceTest {
                 emptyProvider,
                 "sender@gmail.com",
                 "Nakshatra",
-                "http://localhost:5173/verify-email",
                 "http://localhost:5173/reset-password");
         assertThat(fallbackSelected).isInstanceOf(LoggingEmailService.class);
 
@@ -57,14 +53,12 @@ class SmtpEmailServiceTest {
                 blankHostProvider,
                 "sender@gmail.com",
                 "Nakshatra",
-                "http://localhost:5173/verify-email",
                 "http://localhost:5173/reset-password");
         assertThat(blankHostFallback).isInstanceOf(LoggingEmailService.class);
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"http://localhost:5173", "http://192.0.2.10:5173"})
-    void dispatchesVerificationEmailWithFrontendLinkAndAuthenticatedSender(String frontendOrigin) throws Exception {
+    @Test
+    void dispatchesVerificationCodeWithAuthenticatedSender() throws Exception {
         JavaMailSender mailSender = mock(JavaMailSender.class);
         var mimeMessage = new MimeMessage(Session.getInstance(new Properties()));
         when(mailSender.createMimeMessage()).thenReturn(mimeMessage);
@@ -73,17 +67,16 @@ class SmtpEmailServiceTest {
                 mailSender,
                 "sender@gmail.com",
                 "Nakshatra",
-                frontendOrigin + "/verify-email",
                 "http://localhost:5173/reset-password");
 
-        service.sendVerificationEmail("applicant@example.com", "raw-token+123");
+        service.sendVerificationEmail("applicant@example.com", "012345");
 
         verify(mailSender).send(mimeMessage);
         assertThat(mimeMessage.getFrom()[0].toString()).contains("sender@gmail.com");
         assertThat(mimeMessage.getAllRecipients()[0].toString()).isEqualTo("applicant@example.com");
         assertThat(mimeMessage.getSubject()).isEqualTo("Verify your Nakshatra account");
         assertThat(mimeMessage.getContent().toString())
-                .contains(frontendOrigin + "/verify-email?token=raw-token%2B123");
+                .contains("012345", "10 minutes").doesNotContain("http://", "https://");
     }
 
     @Test
@@ -99,7 +92,6 @@ class SmtpEmailServiceTest {
                 mailSender,
                 "sender@gmail.com",
                 "Nakshatra",
-                "http://localhost:5173/verify-email",
                 "http://localhost:5173/reset-password");
 
         assertThatThrownBy(() -> service.sendVerificationEmail("applicant@example.com", "secret-raw-token"))

@@ -53,7 +53,7 @@ public class UserService {
 
     /**
      * Registers a new {@code APPLICANT} or {@code RECRUITER} account in {@code PENDING_VERIFICATION}
-     * status, stores a hashed 24-hour verification token, and initiates verification email delivery.
+     * status, stores a hashed ten-minute verification code, and initiates verification email delivery.
      */
     @Transactional
     public RegisterResponse register(RegisterRequest request) {

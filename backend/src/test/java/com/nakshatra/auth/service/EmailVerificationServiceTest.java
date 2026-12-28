@@ -117,8 +117,9 @@ class EmailVerificationServiceTest {
 
         ArgumentCaptor<UserVerificationToken> newTokenCaptor = ArgumentCaptor.forClass(UserVerificationToken.class);
         verify(verificationTokenRepository).saveAndFlush(newTokenCaptor.capture());
-        assertThat(newTokenCaptor.getValue().getTokenHash())
-                .isEqualTo(EmailVerificationService.sha256Hex(newRawToken));
+        assertThat(newTokenCaptor.getValue().getTokenHash()).startsWith("otp:");
+        assertThat(org.springframework.security.crypto.bcrypt.BCrypt.checkpw(newRawToken,
+                newTokenCaptor.getValue().getTokenHash().substring(4))).isTrue();
     }
 
     @Test

@@ -39,6 +39,9 @@ public class UserVerificationToken {
     @Column(name = "used_at")
     private Instant usedAt;
 
+    @Column(name = "failed_attempts", nullable = false)
+    private int failedAttempts;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -80,6 +83,14 @@ public class UserVerificationToken {
 
     public void setUsedAt(Instant usedAt) {
         this.usedAt = usedAt;
+    }
+
+    public int getFailedAttempts() {
+        return failedAttempts;
+    }
+
+    public void recordFailedAttempt() {
+        failedAttempts++;
     }
 
     public Instant getCreatedAt() {

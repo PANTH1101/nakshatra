@@ -22,38 +22,35 @@ public class SmtpEmailService implements EmailService {
     private final JavaMailSender mailSender;
     private final String fromAddress;
     private final String fromName;
-    private final String verificationBaseUrl;
     private final String passwordResetBaseUrl;
 
     public SmtpEmailService(
             JavaMailSender mailSender,
             String fromAddress,
             String fromName,
-            String verificationBaseUrl,
             String passwordResetBaseUrl) {
         this.mailSender = Objects.requireNonNull(mailSender, "mailSender must not be null");
         this.fromAddress = Objects.requireNonNull(fromAddress, "fromAddress must not be null");
         this.fromName = Objects.requireNonNull(fromName, "fromName must not be null");
-        this.verificationBaseUrl = Objects.requireNonNull(verificationBaseUrl, "verificationBaseUrl must not be null");
         this.passwordResetBaseUrl = Objects.requireNonNull(
                 passwordResetBaseUrl, "passwordResetBaseUrl must not be null");
     }
 
     @Override
-    public void sendVerificationEmail(String toEmail, String rawVerificationToken) {
-        var verificationUrl = verificationBaseUrl + "?token="
-                + URLEncoder.encode(rawVerificationToken, StandardCharsets.UTF_8);
+    public void sendVerificationEmail(String toEmail, String verificationCode) {
         sendPlainTextEmail(
                 toEmail,
                 "Verify your Nakshatra account",
                 """
                         Welcome to Nakshatra!
 
-                        Please verify your email address by opening the link below within 24 hours:
-                        %s
+                        Your email verification code is: %s
+
+                        Enter this code on the Nakshatra verification page where you signed up.
+                        The code expires in 10 minutes and can be used once.
 
                         If you did not create this account, you can safely ignore this email.
-                        """.formatted(verificationUrl),
+                        """.formatted(verificationCode),
                 "Dispatched verification email",
                 "Failed to send verification email");
     }

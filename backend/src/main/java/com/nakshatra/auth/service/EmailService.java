@@ -6,9 +6,9 @@ package com.nakshatra.auth.service;
 public interface EmailService {
 
     /**
-     * Sends an account verification email containing the one-time raw verification token.
+     * Sends an account verification email containing the one-time verification code.
      */
-    void sendVerificationEmail(String toEmail, String rawVerificationToken);
+    void sendVerificationEmail(String toEmail, String verificationCode);
 
     /**
      * Sends a password-reset email containing the one-time raw reset token.
