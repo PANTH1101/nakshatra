@@ -1,0 +1,211 @@
+.workflow-workspace {
+  --workspace-ink: var(--color-text-primary);
+  --workspace-muted: var(--color-text-secondary);
+  --workspace-line: var(--color-border);
+  --workspace-wash: #f7f7f9;
+  --workspace-selection: #eef3fb;
+  --workspace-blue: #2e518b;
+  --workspace-radius: var(--radius-lg);
+  --workspace-pad: clamp(16px, 2.35vw, 28px);
+  width: min(100%, 1120px);
+  margin-inline: auto;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.submission-page.workflow-workspace { gap: 20px; }
+
+.workflow-workspace .workspace-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  padding-block: 8px clamp(18px, 2vw, 26px);
+  border-block-end: 1px solid var(--workspace-line);
+  color: var(--workspace-ink);
+}
+
+.workspace-hero > div { flex: 1 1 220px; min-width: 0; }
+.workspace-hero h1 {
+  font-size: clamp(1.65rem, 3.3vw, 2.55rem);
+  line-height: 1.13;
+  letter-spacing: -.045em;
+  overflow-wrap: anywhere;
+}
+.workflow-workspace .workspace-hero p { color: var(--workspace-muted); margin-block: 4px; }
+.workflow-workspace .workspace-hero :is(.submission-actions, .review-meta) { margin-top: 12px; }
+.workspace-emblem, .workspace-row-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: 48px;
+  block-size: 48px;
+  border: 1px solid var(--workspace-line);
+  border-radius: 10px;
+  background: var(--workspace-wash);
+  color: var(--workspace-ink);
+}
+.workspace-row-icon { inline-size: 38px; block-size: 38px; border-radius: 10px; }
+.workflow-workspace a.workspace-back {
+  min-block-size: 44px;
+  margin-block-end: -8px;
+  color: var(--workspace-muted);
+  font-weight: 600;
+}
+
+.workflow-workspace .workspace-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.workspace-stack { display: grid; align-content: start; gap: 16px; min-width: 0; }
+.workflow-workspace :is(section.workspace-card, .review-panel, .workspace-stack > section, .review-column > section) {
+  padding: var(--workspace-pad);
+  border: 1px solid var(--workspace-line);
+  border-radius: var(--workspace-radius);
+  background: var(--color-surface);
+}
+.workflow-workspace :is(section.workspace-accent, .submission-notice) {
+  border: 1px solid var(--workspace-line);
+  background: var(--workspace-wash);
+}
+.workspace-label { display: flex; align-items: center; gap: 10px; }
+.workspace-label svg { flex: none; color: var(--workspace-muted); }
+.workflow-workspace .workspace-person { font-weight: 650; color: var(--workspace-ink); }
+.workflow-workspace h2[tabindex="-1"] { scroll-margin-block-start: calc(var(--topbar-height) + 16px); }
+.workspace-prepare .submission-actions { margin-block-start: 5px; }
+.workflow-workspace .workspace-submit { padding-block-end: 10px; }
+.workspace-receipt .workspace-stack > section > .nk-btn { white-space: normal; }
+.workspace-receipt .workspace-stack > .nk-btn { justify-self: start; }
+.workflow-workspace .submission-history li::before { background: var(--workspace-blue); }
+.workflow-workspace .submission-history li:not(:last-child)::after { border-color: var(--workspace-line); }
+
+.workflow-workspace .workspace-steps {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0;
+  padding: 0;
+}
+.workspace-steps li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 38px;
+  font-weight: 550;
+}
+.workspace-steps span {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--workspace-wash);
+  color: var(--workspace-ink);
+  font-size: .8rem;
+}
+.workspace-steps li[aria-current] { color: var(--workspace-ink); font-weight: 700; }
+.workspace-steps li[aria-current] span { background: var(--workspace-blue); color: #fff; }
+
+.workflow-workspace .workspace-prepare select { width: 100%; min-height: 46px; }
+.workflow-workspace .submission-versions label { min-height: 64px; border-color: var(--workspace-line); }
+.workflow-workspace .submission-versions label:hover { background: var(--workspace-wash); }
+.workflow-workspace .submission-versions label:has(:checked) {
+  border-color: var(--workspace-blue);
+  background: var(--workspace-selection);
+  box-shadow: inset 0 0 0 1px var(--workspace-blue);
+}
+.workflow-workspace .submission-versions input { accent-color: var(--workspace-blue); }
+
+.workspace-sheet {
+  margin-block-start: 0;
+  padding: clamp(12px, 1.8vw, 22px);
+  border: 1px solid var(--workspace-line);
+  border-radius: var(--workspace-radius);
+  background: var(--color-surface);
+}
+.recruiter-jobs-workspace .workspace-sheet { margin-block-start: 20px; }
+.workflow-workspace .workspace-filters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--workspace-line);
+  border-radius: 12px;
+  background: var(--workspace-wash);
+}
+.workflow-workspace .workspace-filters a {
+  min-height: 44px;
+  margin: 0;
+  padding-inline: clamp(8px, 1.1vw, 14px);
+  border: 0;
+  border-radius: 8px;
+  color: var(--workspace-muted);
+  font-weight: 550;
+  text-decoration: none;
+}
+.workflow-workspace .workspace-filters a:hover { background: var(--color-surface-secondary); }
+.workflow-workspace .workspace-filters a[aria-current] {
+  background: var(--workspace-selection);
+  color: var(--workspace-blue);
+  box-shadow: inset 0 0 0 1px #ced9eb;
+}
+.workflow-workspace .review-count { margin-block: 16px 10px; }
+.workflow-workspace .review-empty { margin-block-start: 14px; }
+.workflow-workspace .review-list { border-color: var(--workspace-line); }
+.workflow-workspace .review-row:hover { background: var(--workspace-wash); }
+.workflow-workspace .review-row .review-identity { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.workflow-workspace .review-identity .workspace-row-icon { display: inline-grid; }
+.workflow-workspace .review-actions { gap: 8px; }
+.workflow-workspace .review-pages { margin-top: 10px; }
+
+.recruiter-jobs-workspace .jobs-list li:hover { background: var(--workspace-wash); }
+.recruiter-jobs-workspace .jobs-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(90px, .34fr) minmax(96px, .36fr) minmax(100px, .4fr) minmax(170px, .6fr);
+  padding-inline: 12px;
+}
+.recruiter-jobs-workspace .jobs-columns { display: grid; margin-top: 10px; }
+.recruiter-jobs-workspace .job-date { grid-row: auto; display: block; }
+.recruiter-jobs-workspace .job-date span { display: none; }
+.recruiter-jobs-workspace .job-application-actions { justify-items: end; }
+.recruiter-jobs-workspace .job-actions { justify-content: flex-end; gap: 8px 12px; }
+.recruiter-jobs-workspace .nk-btn--secondary[href*="/applications"] {
+  border-color: var(--workspace-line);
+  background: var(--workspace-wash);
+  color: var(--workspace-ink);
+}
+.recruiter-jobs-workspace .jobs-pages { padding-block-end: 0; }
+
+@container (max-width: 760px) {
+  .recruiter-jobs-workspace .jobs-columns { display: none; }
+  .recruiter-jobs-workspace .jobs-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 12px;
+  }
+  .recruiter-jobs-workspace .job-state { justify-self: end; }
+  .recruiter-jobs-workspace .job-date { display: grid; gap: 2px; }
+  .recruiter-jobs-workspace .job-date span { display: block; }
+  .recruiter-jobs-workspace .job-application-actions {
+    grid-column: 1 / -1;
+    justify-items: start;
+  }
+  .recruiter-jobs-workspace .job-actions { justify-content: flex-start; }
+}
+
+@container (max-width: 670px) {
+  .workflow-workspace .workspace-split { grid-template-columns: minmax(0, 1fr); }
+  .workspace-receipt .workspace-split aside { grid-row: 1; padding-bottom: 0; }
+  .workflow-workspace .review-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .workflow-workspace .review-row .review-identity { grid-column: 1 / -1; }
+  .workflow-workspace .review-row > svg { display: none; }
+}
+
+@container (min-width: 671px) {
+  .workspace-receipt .workspace-split aside { grid-row: auto; padding-bottom: 0; }
+}

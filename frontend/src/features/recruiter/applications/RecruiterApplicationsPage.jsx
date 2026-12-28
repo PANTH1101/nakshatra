@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Inbox, UserRound } from "lucide-react";
 import { Alert } from "../../../components/index.js";
 import { useAuth } from "../../../app/useAuth.js";
 import { DateTime, RequestState, Status } from "../../applicant/applications/ApplicationState.jsx";
@@ -9,6 +9,7 @@ import { getJob, jobsPath } from "../jobs/jobApi.js";
 import { applicationListPath, listApplications } from "./recruiterApplicationApi.js";
 import "../../applicant/applications/applications.css";
 import "./recruiterApplications.css";
+import "../../workspace.css";
 
 const statuses = {
   SUBMITTED: "Submitted",
@@ -52,18 +53,21 @@ function ReceivedApplications({ jobId, page, status }) {
     return <Navigate replace to={pageUrl(Math.max(0, applications.totalPages - 1))} />;
   }
 
-  return <div className="submission-page recruiter-applications">
-    <Link className="review-back" to={jobsPath + "/" + encodeURIComponent(jobId)}>
+  return <div className="submission-page recruiter-applications workflow-workspace">
+    <Link className="review-back workspace-back" to={jobsPath + "/" + encodeURIComponent(jobId)}>
       <ArrowLeft size={16} aria-hidden="true" /> Back to job
     </Link>
-    <header className="review-heading">
-      <h1>Received applications</h1>
-      {data && <p>{[data.job.title, data.job.companyDisplayName].filter(Boolean).join(" · ")}
-        {data.job.status === "CLOSED" && " · Closed listing"}</p>}
+    <header className="workspace-hero">
+      <span className="workspace-emblem"><Inbox size={22} aria-hidden="true" /></span>
+      <div>
+        <h1>Received applications</h1>
+        {data && <p>{[data.job.title, data.job.companyDisplayName].filter(Boolean).join(" · ")}
+          {data.job.status === "CLOSED" && " · Closed listing"}</p>}
+      </div>
     </header>
     {!data ? <RequestState label="Loading applications" error={error} retry={reload}
-      missing={<Alert variant="warning">This listing is unavailable or you don’t have access to it.</Alert>} /> : <>
-      <nav className="review-filters" aria-label="Filter applications by status">
+      missing={<Alert variant="warning">This listing is unavailable or you don’t have access to it.</Alert>} /> : <div className="workspace-sheet">
+      <nav className="review-filters workspace-filters" aria-label="Filter applications by status">
         <Link to={pageUrl(0, "")} aria-current={!status ? "page" : undefined}>All</Link>
         {Object.entries(statuses).map(([value, label]) => <Link key={value} to={pageUrl(0, value)}
           aria-current={status === value ? "page" : undefined}>{label}</Link>)}
@@ -77,8 +81,11 @@ function ReceivedApplications({ jobId, page, status }) {
         <ul className="review-list" aria-label="Received applications">
           {applications.items.map(item => <li key={item.id}>
             <Link className="review-row" to={path + "/" + encodeURIComponent(item.id) + search}>
-              <div><strong>{item.fullName || "Applicant details unavailable"}</strong>
-                <span>{item.title || "Submitted listing"}</span></div>
+              <div className="review-identity">
+                <span className="workspace-row-icon"><UserRound size={18} aria-hidden="true" /></span>
+                <div><strong>{item.fullName || "Applicant details unavailable"}</strong>
+                  <span>{item.title || "Submitted listing"}</span></div>
+              </div>
               <Status value={item.status} />
               <span>Submitted <DateTime value={item.submittedAt} /></span>
               <ArrowRight size={18} aria-hidden="true" />
@@ -92,6 +99,6 @@ function ReceivedApplications({ jobId, page, status }) {
             <Link to={pageUrl(page + 1)}>Next <ChevronRight size={16} aria-hidden="true" /></Link>}
         </nav>}
       </>}
-    </>}
+    </div>}
   </div>;
 }

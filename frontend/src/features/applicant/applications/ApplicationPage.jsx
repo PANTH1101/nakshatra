@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Download } from "lucide-react";
+import { ArrowLeft, Download, FileText } from "lucide-react";
 import { Alert, Button } from "../../../components/index.js";
 import { application, downloadAttachment } from "./applicationApi.js";
 import { useApplication, useAction } from "./useApplication.js";
@@ -9,6 +9,7 @@ import { ListingSnapshot, ProfileSnapshot } from "./Snapshots.jsx";
 import { FileSummary } from "./ResumeChoice.jsx";
 import { Withdrawal } from "./Withdrawal.jsx";
 import "./applications.css";
+import "../../workspace.css";
 
 function PrivateResume({ detail, refresh }) {
   const { pending, run } = useAction();
@@ -44,29 +45,32 @@ function Detail({ id, submitted, page }) {
     reload();
   }
   return <>
-    <Link to={"/applicant/applications" + (page ? "?page=" + page : "")}><ArrowLeft size={16} /> My Applications</Link>
+    <Link className="workspace-back" to={"/applicant/applications" + (page ? "?page=" + page : "")}><ArrowLeft size={16} aria-hidden="true" /> My Applications</Link>
     {notice && <Alert variant={submitted || detail?.status === "WITHDRAWN" ? "success" : "info"}
       onClose={() => setNotice("")}>{notice}</Alert>}
     {!detail ? <RequestState label="Loading application" error={error} retry={reload}
       missing={<Alert variant="warning">This application is unavailable or its history has expired.</Alert>} /> :
       <>
-        <header>
-          <p>{detail.jobSnapshot?.companyDisplayName}</p>
-          <h1>{detail.jobSnapshot?.title || "Application details"}</h1>
-          <div className="submission-actions">
-            <Status value={detail.status} /><p>Submitted <DateTime value={detail.submittedAt} /></p>
+        <header className="workspace-hero">
+          <span className="workspace-emblem"><FileText size={22} aria-hidden="true" /></span>
+          <div>
+            <p>{detail.jobSnapshot?.companyDisplayName}</p>
+            <h1>{detail.jobSnapshot?.title || "Application details"}</h1>
+            <div className="submission-actions">
+              <Status value={detail.status} /><p>Submitted <DateTime value={detail.submittedAt} /></p>
+            </div>
           </div>
         </header>
-        <div className="submission-layout">
-          <div>
-            <section><h2>Job at submission</h2>
+        <div className="submission-layout workspace-split">
+          <div className="workspace-stack">
+            <section className="workspace-card"><h2>Job at submission</h2>
               {detail.jobSnapshot ? <ListingSnapshot job={detail.jobSnapshot} /> : <p>Listing details unavailable.</p>}
             </section>
-            <section><h2>Submitted profile</h2><ProfileSnapshot profile={detail.applicantSnapshot} /></section>
+            <section className="workspace-card"><h2>Submitted profile</h2><ProfileSnapshot profile={detail.applicantSnapshot} /></section>
           </div>
-          <aside aria-label="Application activity">
+          <aside className="workspace-stack" aria-label="Application activity">
             <Timeline events={detail.history} />
-            <section>
+            <section className="workspace-card">
               <h2>Submitted resume</h2>
               <PrivateResume detail={detail} refresh={refresh} />
             </section>
@@ -88,7 +92,7 @@ export function ApplicationPage() {
   useEffect(() => {
     if (submitted) navigate(pathname, { replace: true, state: null });
   }, [navigate, pathname, submitted]);
-  return <div className="submission-page">
+  return <div className="submission-page workflow-workspace workspace-receipt">
     <Detail key={applicationId} id={applicationId} submitted={submitted}
       page={Number.isInteger(state?.page) ? state.page : 0} />
   </div>;

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
-import { ArrowLeft, Download } from "lucide-react";
+import { ArrowLeft, Download, UserRound } from "lucide-react";
 import { Alert, Button, Modal } from "../../../components/index.js";
 import { useAuth } from "../../../app/useAuth.js";
 import { DateTime, RequestState, Status, Timeline } from "../../applicant/applications/ApplicationState.jsx";
@@ -10,6 +10,7 @@ import { useAction, useApplication } from "../../applicant/applications/useAppli
 import { applicationListPath, changeApplicationStatus, downloadApplication, getApplication } from "./recruiterApplicationApi.js";
 import "../../applicant/applications/applications.css";
 import "./recruiterApplications.css";
+import "../../workspace.css";
 
 const decisions = {
   UNDER_REVIEW: ["Start review", "Move this application to Under review?"],
@@ -61,7 +62,7 @@ function ReviewActions({ detail, onUpdate, refresh }) {
         : "We couldn’t confirm the decision. Check the refreshed status before trying again.");
     });
   }
-  return <section className="review-panel">
+  return <section className="review-panel workspace-accent">
     <h2>Review decision</h2>
     {allowed.length ? <div className="review-actions">
       {allowed.map(status => <Button key={status} variant={status === "REJECTED" ? "secondary" : "primary"}
@@ -100,25 +101,28 @@ function ReceivedApplication({ jobId, id, search }) {
     reload();
   }
 
-  return <article className="submission-page recruiter-applications">
-    <Link className="review-back" to={applicationListPath(jobId) + search}>
+  return <article className="submission-page recruiter-applications workflow-workspace">
+    <Link className="review-back workspace-back" to={applicationListPath(jobId) + search}>
       <ArrowLeft size={16} aria-hidden="true" /> Received applications
     </Link>
-    <header className="review-heading">
-      <h1 ref={title} tabIndex={-1}>{detail?.applicantSnapshot?.fullName || "Application details"}</h1>
-      {detail && <>
-        <p>{[detail.jobSnapshot?.title, detail.jobSnapshot?.companyDisplayName].filter(Boolean).join(" · ")}</p>
-        <div className="review-meta">
-          <Status value={detail.status} />
-          <span>Submitted <DateTime value={detail.submittedAt} /></span>
-          {detail.updatedAt && <span>Updated <DateTime value={detail.updatedAt} /></span>}
-        </div>
-      </>}
+    <header className="workspace-hero">
+      <span className="workspace-emblem"><UserRound size={22} aria-hidden="true" /></span>
+      <div>
+        <h1 ref={title} tabIndex={-1}>{detail?.applicantSnapshot?.fullName || "Application details"}</h1>
+        {detail && <>
+          <p>{[detail.jobSnapshot?.title, detail.jobSnapshot?.companyDisplayName].filter(Boolean).join(" · ")}</p>
+          <div className="review-meta">
+            <Status value={detail.status} />
+            <span>Submitted <DateTime value={detail.submittedAt} /></span>
+            {detail.updatedAt && <span>Updated <DateTime value={detail.updatedAt} /></span>}
+          </div>
+        </>}
+      </div>
     </header>
     {notice && <Alert variant={notice.variant} onClose={() => setNotice(null)}>{notice.message}</Alert>}
     {!detail ? <RequestState label="Loading application" error={error} retry={reload}
       missing={<Alert variant="warning">This application is unavailable or its history has expired.</Alert>} /> :
-      <div className="review-detail">
+      <div className="review-detail workspace-split">
         <div className="review-column">
           <section className="review-panel"><h2>Submitted profile</h2>
             <ProfileSnapshot profile={detail.applicantSnapshot} />
@@ -133,7 +137,7 @@ function ReceivedApplication({ jobId, id, search }) {
             setNotice({ message: "Application status updated.", variant: "success" });
           }} />
           <SubmittedResume key={detail.revision} detail={detail} refresh={refresh} />
-          <div className="review-panel"><Timeline events={detail.history} /></div>
+          <Timeline events={detail.history} />
         </aside>
       </div>}
   </article>;
