@@ -74,7 +74,10 @@ public class SubmissionService {
         });
 
         // On failure (including ambiguous commit) only the durable staging owner may reap this key.
-        files.copy(source, key, started);
+        files.copy(source, key, started, () -> source.equals(transaction.execute(tx -> {
+            lockAccount(actor);
+            return source(actor, request);
+        })));
         return transaction.execute(tx -> {
             lockAccount(actor);
             Job job = jobs.lockForSubmission(jobId).orElseThrow(this::absent);

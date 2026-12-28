@@ -28,6 +28,8 @@ import com.nakshatra.auth.entity.UserStatus;
 import com.nakshatra.auth.repository.UserRepository;
 import com.nakshatra.resume.ResumeDocuments;
 import com.nakshatra.resume.storage.ResumeStorage;
+import com.nakshatra.resume.storage.MinioResumeStorageService;
+import com.sun.net.httpserver.HttpServer;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
@@ -229,6 +231,136 @@ class ApplicationIntegrationTest {
         assertThat(response.body()).isEqualTo(expected);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"ok", "recover", "twice", "missing", "forbidden", "checksum",
+            "truncated", "expired", "changed", "interrupted", "recover-ambiguous-put"})
+    void applicationSourceDispatchAndAtomicRecovery(String scenario) throws Exception {
+        var newer = upload("/" + resume + "/versions", "Newest.docx", ResumeDocuments.DOCX,
+                ResumeDocuments.docx()).path("id").asText();
+        assertThat(newer).isNotEqualTo(version);
+        String source = db.queryForObject("SELECT object_key::text FROM app.resume_versions WHERE id=?::uuid", String.class, version);
+        String library = LIBRARY + "/" + resume + "/versions/" + version + "/download";
+        var ports = new java.util.concurrent.CopyOnWriteArrayList<Integer>();
+        var selectedOnly = new java.util.concurrent.atomic.AtomicBoolean(true);
+        var server = HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            try (exchange) {
+                if ("location".equals(exchange.getRequestURI().getQuery()) ||
+                        "location=".equals(exchange.getRequestURI().getQuery())) {
+                    respond(exchange, 200, "application/xml",
+                            "<LocationConstraint>us-east-1</LocationConstraint>".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    return;
+                }
+                if (!exchange.getRequestURI().getPath().endsWith("/" + source) || !"GET".equals(exchange.getRequestMethod())) {
+                    selectedOnly.set(false);
+                    exchange.sendResponseHeaders(400, -1);
+                    return;
+                }
+                ports.add(exchange.getRemoteAddress().getPort());
+                if ("twice".equals(scenario) || ports.size() == 1 && java.util.Set.of("recover","expired","changed","recover-ambiguous-put").contains(scenario)) {
+                    if ("expired".equals(scenario)) expireReservations();
+                    if ("changed".equals(scenario)) {
+                        db.update("UPDATE app.resume_versions SET sha256=repeat('1',64) WHERE id=?::uuid", version);
+                    }
+                    // Terminate this HTTP/1 exchange without response headers.
+                    return;
+                }
+                if ("missing".equals(scenario) || "forbidden".equals(scenario)) {
+                    boolean missing = "missing".equals(scenario);
+                    respond(exchange, missing ? 404 : 403, "application/xml",
+                            ("<Error><Code>" + (missing ? "NoSuchKey" : "AccessDenied") + "</Code></Error>")
+                                    .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                } else if ("truncated".equals(scenario)) {
+                    exchange.sendResponseHeaders(200, pdf.length);
+                    exchange.getResponseBody().write(pdf, 0, pdf.length / 2);
+                } else {
+                    respond(exchange, 200, "application/pdf", "checksum".equals(scenario) ? new byte[pdf.length] : pdf);
+                }
+            }
+        });
+        server.start();
+
+        var settings = new MinioResumeStorageService.Settings(
+                URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
+                ACCESS, SECRET, "fake-library", false, Duration.ofSeconds(3), Duration.ofSeconds(4));
+        boolean success = java.util.Set.of("ok","recover").contains(scenario);
+        boolean ambiguousPut = "recover-ambiguous-put".equals(scenario);
+        try {
+            var adapter = new MinioResumeStorageService(settings);
+            try {
+                doAnswer(invocation -> {
+                    if ("interrupted".equals(scenario)) Thread.currentThread().interrupt();
+                    try {
+                        return adapter.openApplicationSource(invocation.getArgument(0), invocation.getArgument(1), invocation.getArgument(2));
+                    } finally {
+                        if ("interrupted".equals(scenario)) Thread.interrupted();
+                    }
+                }).when(storage).openApplicationSource(anyString(), org.mockito.ArgumentMatchers.anyBoolean(), any(Duration.class));
+
+                if (ambiguousPut) {
+                    doAnswer(call -> {
+                        call.callRealMethod();
+                        throw new java.net.SocketTimeoutException("Synthetic missing PUT acknowledgement");
+                    }).when(storage).store(startsWith(ResumeStorage.APPLICATION_PREFIX), any(byte[].class), anyString());
+                }
+                var result = api(applicant,"POST",submitPath(),selection,success ? 201 : 503);
+                int expected = java.util.Set.of("recover","twice","recover-ambiguous-put").contains(scenario) ? 2 :
+                        "interrupted".equals(scenario) ? 0 : 1;
+                assertThat(ports).hasSize(expected);
+                assertThat(selectedOnly.get()).isTrue();
+                if (expected == 2) assertThat(ports.getFirst()).isNotEqualTo(ports.getLast());
+                assertThat(count("job_applications")).isEqualTo(success ? 1 : 0);
+                assertThat(count("job_application_attachments")).isEqualTo(success ? 1 : 0);
+                verify(storage, times(success || ambiguousPut ? 1 : 0))
+                        .store(startsWith(ResumeStorage.APPLICATION_PREFIX), any(byte[].class), anyString());
+                if (success) {
+                    assertThat(result.at("/attachment/versionNumber").asInt()).isOne();
+                    assertThat(count("job_application_upload_staging")).isZero();
+                    download(applicant,MINE+"/"+result.path("id").asText()+"/resume",pdf);
+                } else if (ambiguousPut) {
+                    assertThat(db.queryForObject("SELECT write_state FROM app.job_application_upload_staging",
+                            String.class)).isEqualTo("WRITING");
+                    var ticket = db.queryForObject("SELECT object_key FROM app.job_application_upload_staging", UUID.class);
+                    String target = ResumeStorage.applicationKey(ticket);
+                    assertThat(storage.exists(target)).isTrue();
+                    expireReservations();
+                    retention.processBatch();
+                    assertThat(count("job_application_upload_staging")).isZero();
+                    assertThat(storage.exists(target)).isFalse();
+                    assertThat(db.queryForObject("""
+                            SELECT count(*) FROM app.job_application_unsettled_writes
+                            WHERE object_key=? AND settled_at IS NULL
+                            """, Integer.class, ticket)).isOne();
+                } else {
+                    assertThat(db.queryForObject("""
+                            SELECT count(*) FROM app.job_application_upload_staging WHERE write_state='RESERVED'
+                            """,Integer.class)).isOne();
+                    String ticket=db.queryForObject("SELECT object_key::text FROM app.job_application_upload_staging",String.class);
+                    assertThat(storage.exists(ResumeStorage.APPLICATION_PREFIX+ticket)).isFalse();
+                    expireReservations();
+                    retention.processBatch();
+                    assertThat(count("job_application_upload_staging")).isZero();
+                }
+                if ("changed".equals(scenario)) {
+                    var hash = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(pdf));
+                    db.update("UPDATE app.resume_versions SET sha256=? WHERE id=?::uuid",hash,version);
+                }
+                download(applicant,library,pdf);
+            } finally {
+                adapter.close();
+            }
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    private static void respond(com.sun.net.httpserver.HttpExchange exchange, int status, String contentType, byte[] bytes)
+            throws IOException {
+        exchange.getResponseHeaders().set("Content-Type",contentType);
+        exchange.sendResponseHeaders(status,bytes.length);
+        exchange.getResponseBody().write(bytes);
+    }
+
     @Test
     void exactVersionSnapshotsSurviveProfileJobLibraryAndClosureChanges() throws Exception {
         var docx = ResumeDocuments.docx();
@@ -390,9 +522,11 @@ class ApplicationIntegrationTest {
     @Test
     void readFailureRollbackReservationAndOrphanRecoveryNeverDeleteLibraryFiles() throws Exception {
         String source = db.queryForObject("SELECT object_key::text FROM app.resume_versions WHERE id=?::uuid",String.class,version);
-        doReturn(new ByteArrayInputStream(new byte[pdf.length])).when(storage).open(source);
+        doReturn(new ByteArrayInputStream(new byte[pdf.length])).when(storage)
+                .openApplicationSource(org.mockito.ArgumentMatchers.eq(source), org.mockito.ArgumentMatchers.eq(false), any(Duration.class));
         api(applicant,"POST",submitPath(),selection,503);
-        doCallRealMethod().when(storage).open(source);
+        doCallRealMethod().when(storage)
+                .openApplicationSource(org.mockito.ArgumentMatchers.eq(source), org.mockito.ArgumentMatchers.eq(false), any(Duration.class));
         doThrow(new java.net.SocketTimeoutException()).doCallRealMethod().when(storage)
                 .store(startsWith(ResumeStorage.APPLICATION_PREFIX),any(byte[].class),anyString());
         api(applicant,"POST",submitPath(),selection,503);

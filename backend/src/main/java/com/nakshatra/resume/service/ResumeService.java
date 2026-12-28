@@ -171,13 +171,27 @@ public class ResumeService {
 
     // Keep size and checksum failures detectable before sending HTTP headers.
     public FileChannel verifiedCopy(StoredVersion version) throws IOException {
+        return verifiedCopy(version, () -> storage.open(version.key()));
+    }
+
+    public FileChannel verifiedApplicationSource(StoredVersion version, boolean fresh, java.time.Duration remaining)
+            throws IOException {
+        return verifiedCopy(version, () -> storage.openApplicationSource(version.key(), fresh, remaining));
+    }
+
+    @FunctionalInterface
+    private interface SourceStream {
+        java.io.InputStream open() throws IOException;
+    }
+
+    private FileChannel verifiedCopy(StoredVersion version, SourceStream source) throws IOException {
         var path = Files.createTempFile("nakshatra-resume-", ".download");
         FileChannel staged = null;
         try {
             staged = FileChannel.open(path, StandardOpenOption.READ, StandardOpenOption.WRITE,
                     StandardOpenOption.DELETE_ON_CLOSE);
             var digest = sha256();
-            try (var object = storage.open(version.key());
+            try (var object = source.open();
                     var checked = new java.security.DigestInputStream(object, digest)) {
                 long size = version.metadata().sizeBytes();
                 long copied = 0;

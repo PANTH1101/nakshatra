@@ -48,6 +48,7 @@ public class MinioResumeStorageService implements ResumeStorage {
     private final ConcurrentHashMap<String, AtomicBoolean> writers = new ConcurrentHashMap<>();
     private final MinioClient client;
     private final Settings settings;
+    private final MinioApplicationSource applicationSource;
 
     public MinioResumeStorageService(Settings settings) {
         this.settings = settings;
@@ -85,6 +86,7 @@ public class MinioResumeStorageService implements ResumeStorage {
                 .followRedirects(false).followSslRedirects(false).build();
         client = MinioClient.builder().endpoint(endpoint.toString())
                 .credentials(settings.accessKey(), settings.secretKey()).httpClient(http, true).build();
+        applicationSource = new MinioApplicationSource(settings, http);
     }
 
     private void checkTimeout(Duration timeout) {
@@ -167,6 +169,13 @@ public class MinioResumeStorageService implements ResumeStorage {
         } catch (MinioException | IllegalStateException e) {
             throw new IOException("Could not read the resume object", e);
         }
+    }
+
+    @Override
+    public InputStream openApplicationSource(String key, boolean fresh, Duration remaining) throws IOException {
+        ResumeStorage.validated(key);
+        if (key.startsWith(APPLICATION_PREFIX)) throw new IOException("Invalid library source");
+        return applicationSource.open(key, fresh, remaining);
     }
 
     @Override

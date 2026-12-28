@@ -10,8 +10,10 @@ import com.nakshatra.resume.storage.ResumeStorage;
 import com.nakshatra.resume.storage.ResumeStorageEnabled;
 import java.io.IOException;
 import java.nio.channels.Channels;
+import java.nio.channels.FileChannel;
 import java.time.Duration;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -35,35 +37,63 @@ public class ApplicationFiles {
         this.maxBytes = maximum.toBytes();
     }
 
-    private Download verified(StoredVersion file) throws IOException {
-        var meta = file.metadata();
+    private void checkMetadata(Version meta) throws IOException {
         if (meta.sizeBytes() < 1 || meta.sizeBytes() > maxBytes || meta.sizeBytes() >= Integer.MAX_VALUE
                 || !("application/pdf".equals(meta.contentType())
                 || "application/vnd.openxmlformats-officedocument.wordprocessingml.document".equals(meta.contentType()))) {
             throw new IOException("Invalid attachment metadata");
         }
-        return new Download(meta, verifier.verifiedCopy(file));
+    }
+
+    private Download verified(StoredVersion file) throws IOException {
+        checkMetadata(file.metadata());
+        return new Download(file.metadata(), verifier.verifiedCopy(file));
+    }
+
+    private static Duration remaining(long started) throws IOException {
+        long nanos = Duration.ofMinutes(5).toNanos() - (System.nanoTime() - started);
+        if (nanos <= 0 || Thread.currentThread().isInterrupted()) throw new IOException("Write window unavailable");
+        return Duration.ofNanos(nanos);
+    }
+
+    private FileChannel verifiedSource(StoredVersion source, UUID key, long started,
+            BooleanSupplier stillSelected) throws IOException {
+        checkMetadata(source.metadata());
+        if (source.metadata().sha256() == null || !source.metadata().sha256().matches("[0-9a-f]{64}")) {
+            throw new IOException("Invalid source digest");
+        }
+        try {
+            return verifier.verifiedApplicationSource(source, false, remaining(started));
+        } catch (ResumeStorage.SourceHeaderEof failure) {
+            remaining(started);
+            if (!stillSelected.getAsBoolean() || !Boolean.TRUE.equals(db.queryForObject("""
+                    SELECT EXISTS (SELECT FROM app.job_application_upload_staging
+                        WHERE object_key=? AND owner_id IS NOT NULL AND write_state='RESERVED'
+                          AND created_at + interval '5 minutes' > clock_timestamp()
+                          AND expires_at > clock_timestamp())
+                    """, Boolean.class, key))) throw failure;
+            return verifier.verifiedApplicationSource(source, true, remaining(started));
+        }
     }
 
     @Transactional(propagation = Propagation.NEVER)
-    public void copy(StoredVersion source, UUID key, long started) {
+    public void copy(StoredVersion source, UUID key, long started, BooleanSupplier stillSelected) {
         var target = new StoredVersion(source.metadata(), ResumeStorage.applicationKey(key));
         try {
             byte[] bytes;
-            try (var download = verified(source)) {
-                bytes = Channels.newInputStream(download.content()).readNBytes(Math.toIntExact(source.metadata().sizeBytes()));
+            try (var channel = verifiedSource(source, key, started, stillSelected)) {
+                bytes = Channels.newInputStream(channel).readNBytes(Math.toIntExact(source.metadata().sizeBytes()));
             }
             // Admit once before transport. A timeout bounds an attempt, never the lifetime of a writer.
-            if (System.nanoTime() - started >= Duration.ofMinutes(5).toNanos()) {
-                throw new IOException("Write window expired");
-            }
+            remaining(started);
             // Autocommit is intentional. A crash after admission must leave a durable uncertain writer.
             if (db.update("""
                     UPDATE app.job_application_upload_staging SET write_state='WRITING'
                     WHERE object_key=? AND owner_id IS NOT NULL AND write_state='RESERVED'
                       AND created_at + interval '5 minutes' > clock_timestamp()
                       AND expires_at > clock_timestamp()
-                    """, key) != 1 || System.nanoTime() - started >= Duration.ofMinutes(5).toNanos()) {
+                    """, key) != 1 || System.nanoTime() - started >= Duration.ofMinutes(5).toNanos()
+                    || Thread.currentThread().isInterrupted()) {
                 throw new IOException("Write admission refused");
             }
             storage.store(target.key(), bytes, source.metadata().contentType());
