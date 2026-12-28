@@ -1,5 +1,4 @@
-import { createElement } from "react";
-import { ArrowLeft, CalendarClock, CalendarDays, ChartNoAxesColumn, Users, Wallet } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { Alert, Button, Spinner } from "../../components/index.js";
 import { AUTH_STATUS } from "../../app/authContextValue.js";
@@ -9,7 +8,6 @@ import { parseSearch, queryString } from "./discoveryApi.js";
 import { useDiscovery } from "./useDiscovery.js";
 import { ListingHeader, ListingDate } from "./ListingHeader.jsx";
 import "./discovery.css";
-import "./ListingPage.css";
 
 function months(value) {
   if (value === 0) return "0 months";
@@ -29,28 +27,8 @@ function experience({ minExperienceMonths: min, maxExperienceMonths: max }) {
 }
 
 function pay({ min, max, currency, period }) {
-  const format = new Intl.NumberFormat(currency === "INR" ? "en-IN" : undefined, { maximumFractionDigits: 2 });
-  const range = min === max ? format.format(min) : format.format(min) + " – " + format.format(max);
-  return [currency, range, periods[period]].join(" ");
-}
-
-// Keep employer text literal. Only consecutive lines with explicit list markers become lists.
-function ListingText({ body }) {
-  const blocks = [];
-  for (const line of body.split(/\r?\n/)) {
-    const bullet = line.match(/^\s*(?:[•‣]|[-*]\s+)\s*(\S.*)$/u);
-    const type = bullet ? "list" : "paragraph";
-    if (blocks.at(-1)?.type !== type) blocks.push({ type, lines: [] });
-    blocks.at(-1).lines.push(bullet ? bullet[1] : line);
-  }
-
-  return blocks.map(({ type, lines }, index) => {
-    if (type === "list") return <ul className="listing-bullets" key={index}>
-      {lines.map((line, i) => <li key={i}>{line}</li>)}
-    </ul>;
-    const paragraph = lines.join("\n");
-    return paragraph.trim() && <p key={index}>{paragraph}</p>;
-  });
+  const format = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+  return [currency, min === max ? format.format(min) : format.format(min) + " – " + format.format(max), periods[period]].join(" ");
 }
 
 function Listing({ id, back }) {
@@ -67,20 +45,18 @@ function Listing({ id, back }) {
   if (!job) return <div className="discovery-message" role="status"><Spinner label="Loading job" /> Loading job…</div>;
 
   const facts = [
-    [ChartNoAxesColumn, "Experience", experience(job)],
-    [Wallet, "Salary", job.salary && <span className="listing-pay" key="salary">{pay(job.salary)}</span>],
-    [Users, "Vacancies", job.vacancies],
-    [CalendarDays, "Posted", <ListingDate value={job.publishedAt} key="posted" />],
-    [CalendarClock, "Application deadline", job.applicationDeadline && <ListingDate value={job.applicationDeadline} precise key="deadline" />],
-  ].filter(([, , value]) => value != null);
+    ["Experience", experience(job)],
+    ["Salary", job.salary && pay(job.salary)],
+    ["Vacancies", job.vacancies],
+    ["Application deadline", job.applicationDeadline && <ListingDate value={job.applicationDeadline} precise key="deadline" />],
+  ].filter(([, value]) => value != null);
   return <article className="listing-detail">
     <ListingHeader job={job}><h1>{job.title}</h1></ListingHeader>
     <div className="listing-content">
-      <div className="listing-copy">
+      <div>
         {[["Job description", job.description], ["Responsibilities", job.responsibilities],
           ["Qualifications", job.qualifications]].map(([label, body]) => body && <section key={label}>
-          <h2>{label}</h2>
-          <ListingText body={body} />
+          <h2>{label}</h2><p>{body}</p>
         </section>)}
         {job.requiredSkills?.length > 0 && <section>
           <h2>Required skills</h2>
@@ -88,16 +64,7 @@ function Listing({ id, back }) {
         </section>}
       </div>
       <aside aria-label="Listing information">
-        <h2>Job overview</h2>
-        <dl>
-          {facts.map(([icon, label, value]) => <div key={label}>
-            <dt>
-              {createElement(icon, { size: 19, strokeWidth: 1.75, "aria-hidden": true })}
-              {label}
-            </dt>
-            <dd>{value}</dd>
-          </div>)}
-        </dl>
+        {facts.length > 0 && <dl>{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
         {user?.role === "APPLICANT" && <Link className="nk-btn nk-btn--primary nk-btn--md"
           to={`/applicant/jobs/${id}/apply`}>Apply now</Link>}
         {status === AUTH_STATUS.UNAUTHENTICATED && <Link className="nk-btn nk-btn--primary nk-btn--md" to="/login"
@@ -114,7 +81,7 @@ export function ListingPage() {
   const { pathname, search } = useLocation();
   const applicant = pathname.startsWith("/applicant/");
   const back = (applicant ? "/applicant/jobs" : "/jobs") + queryString(parseSearch(search).values);
-  return <div className={"discovery listing-page" + (applicant ? "" : " public-width")}>
+  return <div className={"discovery" + (applicant ? "" : " public-width")}>
     <Link className="listing-back" to={back}><ArrowLeft size={17} aria-hidden="true" />Back to results</Link>
     <Listing key={jobId} id={jobId} back={back} />
   </div>;

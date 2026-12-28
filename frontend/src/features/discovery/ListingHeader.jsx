@@ -7,33 +7,18 @@ export function ListingDate({ value, precise }) {
   })}</time>;
 }
 
-function CompanyMark({ name }) {
-  const words = name.trim().split(/\s+/u);
-  const initials = words.slice(0, 2).map(word => Array.from(word)[0]).join("").toUpperCase();
-  const tone = name.codePointAt(0) % 5;
-  return <span className={"company-mark company-mark--" + tone} aria-hidden="true">{initials}</span>;
-}
-
-export function ListingHeader({ job, children, summary = false }) {
-  const company = <p className="listing-company">{job.companyDisplayName}</p>;
+export function ListingHeader({ job, children }) {
   return <header className="listing-heading">
-    {summary && job.companyDisplayName && <CompanyMark name={job.companyDisplayName} />}
-    <div className="listing-identity">
-      {!summary && <div className="listing-employer">
-        {job.companyDisplayName && <CompanyMark name={job.companyDisplayName} />}
-        {company}
-      </div>}
-      {children}
-      {summary && company}
-    </div>
+    <p className="listing-company">{job.companyDisplayName}</p>
+    {children}
     <ul className="listing-meta" aria-label="Role details">
-      {job.location && <li><MapPin aria-hidden="true" size={16} /><span>{job.location.replace(/^\s*•\s*/u, "")}</span></li>}
+      {job.location && <li><MapPin aria-hidden="true" size={16} />{job.location}</li>}
       <li><Building2 aria-hidden="true" size={16} />{workplaces[job.workplaceType]}</li>
       <li><BriefcaseBusiness aria-hidden="true" size={16} />{employment[job.employmentType]}</li>
     </ul>
-    {summary && <p className="listing-dates">
+    <p className="listing-dates">
       <span>Posted <ListingDate value={job.publishedAt} /></span>
       {job.applicationDeadline && <span>Deadline <ListingDate value={job.applicationDeadline} /></span>}
-    </p>}
+    </p>
   </header>;
 }

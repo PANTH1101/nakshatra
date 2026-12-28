@@ -19,7 +19,7 @@ export function SearchBar({ path = "/jobs", values = {} }) {
     </label>
     <label>
       <MapPin size={19} aria-hidden="true" />
-      <input type="text" name="location" aria-label="Location" title="Enter an exact location" maxLength={textLimits.location}
+      <input type="text" name="location" aria-label="Location" maxLength={textLimits.location}
         defaultValue={values.location} placeholder="Exact location" />
     </label>
     <Button type="submit" size="lg">Find jobs</Button>

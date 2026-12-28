@@ -327,18 +327,3 @@ it("renders a minimum and a maximum independently without adding missing months"
   await act(() => router.navigate("/jobs/" + id.slice(0, -1) + (id.endsWith("0") ? "1" : "0")));
   await screen.findByText("Up to 1 year");
 });
-
-it("renders marked responsibilities as a list and preserves the employer’s prose", async () => {
-  mount("/jobs/" + id, () => ({
-    ...detail, location: "• Bengaluru",
-    responsibilities: "Work across teams.\r\n• Design APIs\r\n- Review code\n* Document releases\nUse C++ and C#.",
-  }));
-  await screen.findByText("Bengaluru");
-  const section = screen.getByRole("heading", { name: "Responsibilities" }).closest("section");
-  expect(within(section).getByText("Work across teams.")).toBeInTheDocument();
-  expect(within(section).getAllByRole("listitem").map(item => item.textContent))
-    .toEqual(["Design APIs", "Review code", "Document releases"]);
-  expect(within(section).getByText("Use C++ and C#.")).toBeInTheDocument();
-  expect(within(screen.getByRole("complementary", { name: "Listing information" })).getByText("Posted"))
-    .toBeInTheDocument();
-});
