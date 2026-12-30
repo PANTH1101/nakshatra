@@ -75,6 +75,13 @@ public class SmtpEmailService implements EmailService {
     }
 
     @Override
+    public void sendOfferUpdate(String recipient, java.net.URI dashboard) {
+        sendPlainTextEmail(recipient, "Offer update from Nakshatra",
+                "Sign in to Nakshatra to review your offer update.\n\n" + dashboard,
+                "Dispatched offer email", "Offer email unavailable");
+    }
+
+    @Override
     public void sendInterviewUpdate(String recipient, java.net.URI dashboard) {
         sendPlainTextEmail(recipient, "Interview update from Nakshatra",
                 "Your interview has changed. Sign in to Nakshatra to review the latest details.\n\n" + dashboard,

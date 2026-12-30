@@ -21,6 +21,11 @@ public class LoggingEmailService implements EmailService {
     }
 
     @Override
+    public void sendOfferUpdate(String recipient, java.net.URI dashboard) {
+        log.info("SMTP unavailable. Offer email skipped");
+    }
+
+    @Override
     public void sendInterviewUpdate(String recipient, java.net.URI dashboard) {
         log.info("SMTP unavailable. Interview email skipped");
     }

@@ -19,6 +19,10 @@ final class OfferFixture {
     }
 
     static Parent parent(JdbcTemplate db) {
+        return parent(db,90);
+    }
+
+    static Parent parent(JdbcTemplate db, int eventDays) {
         UUID recruiter = user(db, "RECRUITER");
         UUID applicant = user(db, "APPLICANT");
         UUID job = db.queryForObject("""
@@ -33,8 +37,8 @@ final class OfferFixture {
                     snapshot_schema_version,job_revision,profile_revision,job_snapshot,applicant_snapshot,
                     event_days,max_days,history_until)
                 VALUES (?,?,?,'SUBMITTED',0,now(),now(),1,0,0,'{"title":"Engineer"}','{"fullName":"Candidate"}',
-                    90,365,now()+interval '2 years')
-                """, application, job, applicant);
+                    ?,365,now()+interval '2 years')
+                """, application, job, applicant,eventDays);
         db.update("""
                 INSERT INTO app.job_application_attachments(application_id,object_key,source_version_id,version_number,
                     original_filename,content_type,size_bytes,sha256,state,purge_after)

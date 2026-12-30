@@ -21,6 +21,8 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class ApplicationRepository {
@@ -199,6 +201,19 @@ public class ApplicationRepository {
                     FROM app.application_access v WHERE f.application_id=v.id AND v.id=?
                     """, id);
         }
+    }
+
+    /** Called with the participant, listing and application locks held by offer acceptance. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void hireFromOffer(UUID applicant, UUID application, UUID offer, long previousRevision, OffsetDateTime now) {
+        int changed = db.update("""
+                UPDATE app.job_applications a SET status='HIRED', revision=revision+1, updated_at=?, terminal_at=?
+                WHERE a.id=? AND a.applicant_id=? AND a.status='SHORTLISTED' AND a.revision=?
+                  AND EXISTS (SELECT FROM app.offers o WHERE o.id=? AND o.application_id=a.id AND o.status='ACCEPTED')
+                """, now, now, application, applicant, previousRevision, offer);
+        if (changed != 1) throw new ConflictException("Application revision changed");
+        event(new Scope(applicant,null), application, previousRevision+1, ApplicationStatus.SHORTLISTED,
+                ApplicationStatus.HIRED, now);
     }
 
     private void event(Scope scope, UUID id, long sequence, ApplicationStatus from, ApplicationStatus to,

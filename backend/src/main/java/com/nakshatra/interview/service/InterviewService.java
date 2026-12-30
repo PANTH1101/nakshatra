@@ -19,6 +19,7 @@ import com.nakshatra.interview.repository.InterviewEventRepository;
 import com.nakshatra.interview.repository.InterviewRepository;
 import java.time.Duration;
 import java.time.Instant;
+import com.nakshatra.offer.service.OfferAvailability;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -37,14 +38,17 @@ public class InterviewService {
     }
 
     private final InterviewAccess access;
+    private final OfferAvailability offerAvailability;
     private final InterviewRepository rounds;
     private final InterviewEventRepository events;
     private final JdbcTemplate db;
     private final ApplicationEventPublisher publisher;
 
     public InterviewService(InterviewAccess access, InterviewRepository rounds,
-                            InterviewEventRepository events, JdbcTemplate db, ApplicationEventPublisher publisher) {
+                            InterviewEventRepository events, JdbcTemplate db, ApplicationEventPublisher publisher,
+                            OfferAvailability offerAvailability) {
         this.publisher = publisher;
+        this.offerAvailability = offerAvailability;
         this.access = access;
         this.rounds = rounds;
         this.events = events;
@@ -60,7 +64,7 @@ public class InterviewService {
         var prior = rounds.lockOpen(application);
         var now = access.now();
         requireEligible(parent, now);
-        if (parent.revision() != expected) throw conflict();
+        if (parent.revision() != expected || offerAvailability.pendingOffer(application,now)) throw conflict();
         prior.ifPresent(i -> {
             if (i.effectiveStatus(now) != InterviewStatus.EXPIRED) throw conflict();
             record(i, EXPIRED, SYSTEM, now, null, null);

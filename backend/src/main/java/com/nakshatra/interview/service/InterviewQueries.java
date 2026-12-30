@@ -1,6 +1,7 @@
 package com.nakshatra.interview.service;
 
 import com.nakshatra.application.service.InterviewAccess;
+import com.nakshatra.offer.service.OfferAvailability;
 import com.nakshatra.application.service.InterviewAccess.Owner;
 import com.nakshatra.interview.dto.InterviewQuery;
 import com.nakshatra.interview.dto.InterviewResponse.*;
@@ -27,13 +28,15 @@ public class InterviewQueries {
     private final InterviewAccess access;
     private final InterviewRepository rounds;
     private final InterviewEventRepository history;
+    private final OfferAvailability offers;
 
     public InterviewQueries(JdbcTemplate db, InterviewAccess access, InterviewRepository rounds,
-                            InterviewEventRepository history) {
+                            InterviewEventRepository history, OfferAvailability offers) {
         this.db = db;
         this.access = access;
         this.rounds = rounds;
         this.history = history;
+        this.offers = offers;
     }
 
     // Only the detail path is allowed to load channel fields. SQL performs filtering before pagination.
@@ -90,6 +93,7 @@ public class InterviewQueries {
                 + "(i.status='ACCEPTED' OR (i.status='SCHEDULED' AND i.starts_at>?))", UUID.class,
                 application, java.sql.Timestamp.from(now)).stream().findFirst().orElse(null);
         String reason = !parent.eligible() ? "NOT_SHORTLISTED" : current != null ? "ACTIVE_INTERVIEW"
+                : offers.pendingOffer(application,now) ? "ACTIVE_OFFER"
                 : parent.cutoff().isBefore(now.plusSeconds(45 * 60)) ? "INSUFFICIENT_TIME" : null;
         return new Scheduling(page(owner,query,application,now),reason == null,parent.revision(),reason,current);
     }

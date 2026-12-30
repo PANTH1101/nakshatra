@@ -15,5 +15,7 @@ public interface EmailService {
      */
     void sendPasswordResetEmail(String toEmail, String rawResetToken);
 
+    void sendOfferUpdate(String recipient, java.net.URI dashboard);
+
     void sendInterviewUpdate(String recipient, java.net.URI dashboard);
 }

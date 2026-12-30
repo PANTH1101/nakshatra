@@ -83,6 +83,10 @@ logging:
     org.springframework.ai: OFF
     com.google.genai: OFF
 app:
+  offer:
+    mail:
+      enabled: ${OFFER_MAIL_ENABLED:false}
+      frontend-origin: ${OFFER_FRONTEND_ORIGIN:}
   interview:
     mail:
       enabled: ${INTERVIEW_MAIL_ENABLED:false}
@@ -163,6 +167,9 @@ app:
       oauth-callback:
         capacity: ${RATE_LIMIT_OAUTH_CALLBACK_CAPACITY:20}
         refill-seconds: ${RATE_LIMIT_OAUTH_CALLBACK_REFILL_SECONDS:900}
+      offer-write:
+        capacity: ${OFFER_WRITE_CAPACITY:20}
+        refill-seconds: ${OFFER_WRITE_REFILL_SECONDS:60}
       interview-write:
         capacity: ${INTERVIEW_WRITE_CAPACITY:20}
         refill-seconds: ${INTERVIEW_WRITE_REFILL_SECONDS:60}
