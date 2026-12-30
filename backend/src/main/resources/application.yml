@@ -159,6 +159,9 @@ app:
       oauth-callback:
         capacity: ${RATE_LIMIT_OAUTH_CALLBACK_CAPACITY:20}
         refill-seconds: ${RATE_LIMIT_OAUTH_CALLBACK_REFILL_SECONDS:900}
+      interview-write:
+        capacity: ${INTERVIEW_WRITE_CAPACITY:20}
+        refill-seconds: ${INTERVIEW_WRITE_REFILL_SECONDS:60}
       oauth-link:
         capacity: ${RATE_LIMIT_OAUTH_LINK_CAPACITY:10}
         refill-seconds: ${RATE_LIMIT_OAUTH_LINK_REFILL_SECONDS:900}

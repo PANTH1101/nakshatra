@@ -57,6 +57,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
             HttpServletRequest request,
             HttpServletResponse response,
             FilterChain filterChain) throws ServletException, IOException {
+        if (isInterview(request)) {
+            response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+        }
         String routeKey = resolveRouteKey(request);
         if (routeKey == null) {
             filterChain.doFilter(request, response);
@@ -79,7 +82,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }
 
     private String resolveClientKey(HttpServletRequest request, String routeKey) {
-        if ("oauth-link".equals(routeKey)) {
+        if ("oauth-link".equals(routeKey) || "interview-write".equals(routeKey)) {
             Authentication auth = SecurityContextHolder.getContext().getAuthentication();
             if (auth != null && auth.isAuthenticated() && auth.getPrincipal() != null) {
                 return "user:" + auth.getPrincipal();
@@ -90,6 +93,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     private static String resolveRouteKey(HttpServletRequest request) {
         String uri = request.getRequestURI();
+        if (("PATCH".equals(request.getMethod()) || "POST".equals(request.getMethod()))
+                && isInterview(request)) {
+            return "interview-write";
+        }
         if (HttpMethod.POST.matches(request.getMethod())) {
             return POST_ROUTE_KEYS.get(uri);
         }
@@ -97,5 +104,14 @@ public class RateLimitFilter extends OncePerRequestFilter {
             return GET_ROUTE_KEYS.get(uri);
         }
         return null;
+    }
+
+    private static boolean isInterview(HttpServletRequest request) {
+        // Use the decoded path consumed by MVC, including encoded spellings of a route segment.
+        String path = request.getServletPath();
+        if (path.isEmpty()) path = org.springframework.web.util.UriUtils.decode(
+                request.getRequestURI(), java.nio.charset.StandardCharsets.UTF_8);
+        return (path.startsWith("/api/v1/applicant/") || path.startsWith("/api/v1/recruiter/"))
+                && (path.contains("/interviews/") || path.endsWith("/interviews"));
     }
 }
