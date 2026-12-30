@@ -11,8 +11,8 @@ import com.nakshatra.auth.entity.Role;
 import com.nakshatra.auth.entity.User;
 import com.nakshatra.auth.entity.UserStatus;
 import com.nakshatra.auth.repository.UserRepository;
+import com.nakshatra.common.exception.ResourceNotFoundException;
 import com.nakshatra.job.dto.JobQuery;
-import com.nakshatra.job.repository.JobRepository;
 import com.nakshatra.job.service.JobDiscoveryService;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -86,7 +86,6 @@ class JobListingIntegrationTest {
     @Autowired DataSource dataSource;
     @Autowired PlatformTransactionManager transactions;
     @Autowired JobDiscoveryService discovery;
-    @Autowired JobRepository repository;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(4)).build();
 
     @BeforeEach
@@ -288,13 +287,27 @@ class JobListingIntegrationTest {
         String id = published(owner, fields(COMPLETE, "\"applicationDeadline\":\"" + deadline + "\""));
         var jobId = UUID.fromString(id);
         var query = JobQuery.Discovery.from(new LinkedMultiValueMap<>());
-        for (int micros : new int[]{-1, 0, 1}) {
-            var cutoff = deadline.plusNanos(micros * 1000L);
-            var result = repository.discover(query, cutoff);
-            assertThat(repository.findPublic(jobId, cutoff).isPresent()).isEqualTo(micros < 0);
-            assertThat(result.total()).isEqualTo(micros < 0 ? 1 : 0);
-            assertThat(result.items()).hasSize(micros < 0 ? 1 : 0);
-        }
+        var transaction = new TransactionTemplate(transactions);
+        transaction.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
+        transaction.executeWithoutResult(status -> {
+            for (int micros : new int[]{-1, 0, 1}) {
+                jdbc.update("""
+                        UPDATE app.jobs SET application_deadline = transaction_timestamp() + ? * interval '1 microsecond'
+                        WHERE id = ?
+                        """, micros, jobId);
+                var result = discovery.list(query);
+                if (micros > 0) {
+                    assertThat(discovery.get(jobId).id()).isEqualTo(jobId);
+                    assertThat(result.items()).hasSize(1);
+                    assertThat(result.totalElements()).isEqualTo(1);
+                } else {
+                    assertThatThrownBy(() -> discovery.get(jobId)).isInstanceOf(ResourceNotFoundException.class);
+                    assertThat(result.items()).isEmpty();
+                    assertThat(result.totalElements()).isZero();
+                }
+            }
+            status.setRollbackOnly();
+        });
         String path = MANAGE + "/" + id;
         call(owner, "PUT", path, fields(COMPLETE, "\"expectedRevision\":1,\"applicationDeadline\":\""
                 + deadline.plusDays(1) + "\""), 200);

@@ -19,8 +19,10 @@ import org.springframework.stereotype.Repository;
 public class JobRepository {
     private static final String SOURCE = " FROM app.jobs WHERE ";
     private static final String PUBLIC = """
-            status = 'PUBLISHED' AND (application_deadline IS NULL OR application_deadline > :asOf)
+            status = 'PUBLISHED' AND (application_deadline IS NULL OR application_deadline > %s)
             """;
+    private static final String PUBLIC_AT_TRANSACTION_START = PUBLIC.formatted("transaction_timestamp()");
+    private static final String PUBLIC_AT_EXPLICIT_TIME = PUBLIC.formatted(":asOf");
     private static final String SEARCH = "websearch_to_tsquery('pg_catalog.simple'::regconfig, :keyword)";
     private final EntityManager entityManager;
 
@@ -68,8 +70,15 @@ public class JobRepository {
 
     public Optional<Job> findPublic(UUID id, OffsetDateTime asOf) {
         return entityManager.unwrap(Session.class)
-                .createNativeQuery("SELECT *" + SOURCE + PUBLIC + " AND id = :id", Job.class)
+                .createNativeQuery("SELECT *" + SOURCE + PUBLIC_AT_EXPLICIT_TIME + " AND id = :id", Job.class)
                 .setParameter("id", id).setParameter("asOf", asOf)
+                .getResultList().stream().findFirst();
+    }
+
+    public Optional<Job> findPublic(UUID id) {
+        return entityManager.unwrap(Session.class)
+                .createNativeQuery("SELECT *" + SOURCE + PUBLIC_AT_TRANSACTION_START + " AND id = :id", Job.class)
+                .setParameter("id", id)
                 .getResultList().stream().findFirst();
     }
 
@@ -82,8 +91,8 @@ public class JobRepository {
         return page(filters, " ORDER BY updated_at DESC, id DESC", query.pagination());
     }
 
-    public Results discover(JobQuery.Discovery query, OffsetDateTime asOf) {
-        var filters = new Filters(PUBLIC, "asOf", asOf);
+    public Results discover(JobQuery.Discovery query) {
+        var filters = new Filters(PUBLIC_AT_TRANSACTION_START);
         filters.add(" AND search_document @@ " + SEARCH, "keyword", query.keyword());
         filters.add(" AND employment_type = :employment", "employment",
                 query.employmentType() == null ? null : query.employmentType().name());
@@ -113,8 +122,12 @@ public class JobRepository {
         private final StringBuilder predicate;
         private final Map<String, Object> parameters = new LinkedHashMap<>();
 
-        Filters(String predicate, String name, Object value) {
+        Filters(String predicate) {
             this.predicate = new StringBuilder(predicate);
+        }
+
+        Filters(String predicate, String name, Object value) {
+            this(predicate);
             parameters.put(name, value);
         }
 

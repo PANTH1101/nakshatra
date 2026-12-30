@@ -20,17 +20,16 @@ public class JobDiscoveryService {
     }
 
     public JobResponse.Page<JobResponse.Summary> list(JobQuery.Discovery query) {
-        var asOf = jobs.databaseTime();
         if (query.keyword() != null && !jobs.hasSearchTerms(query.keyword())) {
             throw new InvalidRequestException("Search must contain searchable terms");
         }
-        var result = jobs.discover(query, asOf);
+        var result = jobs.discover(query);
         return JobResponse.Page.of(result.items().stream().map(JobResponse.Summary::from).toList(),
                 query.pagination().page(), query.pagination().size(), result.total());
     }
 
     public JobResponse.Detail get(UUID id) {
-        return jobs.findPublic(id, jobs.databaseTime()).map(JobResponse.Detail::from)
+        return jobs.findPublic(id).map(JobResponse.Detail::from)
                 .orElseThrow(() -> new ResourceNotFoundException("Job not found"));
     }
 }
