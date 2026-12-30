@@ -54,7 +54,9 @@ public class ApplicationPrivacyService {
                     approval.approvedBy(), approval.executedBy())) throw new IllegalArgumentException("Request conflict");
             return;
         }
-        var group = db.queryForList("SELECT application_cleanup_group FROM app.users WHERE id=? FOR UPDATE",
+        // Erasure changes non-key columns. Stay exclusive with account/calendar writes without
+        // blocking the actor foreign-key lock held by a reviewer waiting on an owned job.
+        var group = db.queryForList("SELECT application_cleanup_group FROM app.users WHERE id=? FOR NO KEY UPDATE",
                 UUID.class, account).stream().findFirst().orElseThrow(() -> new IllegalArgumentException("Unknown subject"));
         // The session filter checks both values on every request, including a late concurrent session save.
         if (db.update("""
