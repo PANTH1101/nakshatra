@@ -30,8 +30,9 @@ function History({ role, parent, page, move, setPage, state, context, locked, se
   const { data, reload:refresh } = query;
   if (denied) return <RequestState error={denied} />;
   if (!data) return <Loading query={query} label="Loading interview rounds" />;
-  const active = data.activeInterviewId;
+  const active = role === "recruiter" ? data.activeInterviewId : null;
   return <>
+    {role === "applicant" && data.totalElements === 0 && <p>No interviews for this application yet.</p>}
     {active && <Active role={role} id={active} key={active} state={state} />}
     {data.canSchedule && role === "recruiter" && (locked ?
       <TimeFields pending={pending} error={error} close={() => setLocked(false)}
@@ -41,7 +42,7 @@ function History({ role, parent, page, move, setPage, state, context, locked, se
       {data.reason === "NOT_SHORTLISTED" ? "Shortlist this applicant to schedule an interview." : "Scheduling is unavailable for this application."}
     </p>}
     {!locked && (data.totalElements>0 || page>0) && <div>
-      <h3>Interview history</h3>
+      <h3>{role === "applicant" ? "Invitations and history" : "Interview history"}</h3>
       <Rounds page={data} role={role} move={move} state={state} compact />
     </div>}
     {locked && <p className="iv-caption">{context}</p>}

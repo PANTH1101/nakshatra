@@ -1,3 +1,5 @@
+import { RoundsPanel } from "../../interviews/RoundsPanel.jsx";
+import { useAuth } from "../../../app/useAuth.js";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useParams, useNavigate } from "react-router-dom";
 import { ArrowLeft, Download, FileText } from "lucide-react";
@@ -69,6 +71,8 @@ function Detail({ id, submitted, page }) {
             <section className="workspace-card"><h2>Submitted profile</h2><ProfileSnapshot profile={detail.applicantSnapshot} /></section>
           </div>
           <aside className="workspace-stack" aria-label="Application activity">
+            {["SHORTLISTED","WITHDRAWN","REJECTED"].includes(detail.status) &&
+              <RoundsPanel key={detail.revision} role="applicant" detail={detail} />}
             <Timeline events={detail.history} />
             <section className="workspace-card">
               <h2>Submitted resume</h2>
@@ -86,6 +90,7 @@ function Detail({ id, submitted, page }) {
 
 export function ApplicationPage() {
   const { applicationId } = useParams();
+  const { user } = useAuth();
   const { state, pathname } = useLocation();
   const navigate = useNavigate();
   const submitted = state?.submitted === applicationId;
@@ -93,7 +98,7 @@ export function ApplicationPage() {
     if (submitted) navigate(pathname, { replace: true, state: null });
   }, [navigate, pathname, submitted]);
   return <div className="submission-page workflow-workspace workspace-receipt">
-    <Detail key={applicationId} id={applicationId} submitted={submitted}
+    <Detail key={[user.userId, applicationId].join("/")} id={applicationId} submitted={submitted}
       page={Number.isInteger(state?.page) ? state.page : 0} />
   </div>;
 }

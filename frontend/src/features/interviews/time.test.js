@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { resolveTimes, draftTime, lengthOf, stamp } from "./time.js";
+import { resolveTimes, draftTime, lengthOf, stamp, intervalEnd } from "./time.js";
 import { joiningLink, query } from "./model.js";
 
 it("keeps UTC offsets across midnight in half and quarter-hour regions", () => {
@@ -32,4 +32,11 @@ it("keeps recruiter filters off applicant requests and clamps hostile links", ()
   for (const url of ["javascript:alert(1)","http://meet.example.invalid","https://user@host.invalid","https://127.0.0.1","https://localhost"]) {
     expect(joiningLink(url)).toBeNull();
   }
+});
+
+it("shows the end date across midnight and both offsets across a clock change", () => {
+  expect(intervalEnd({ startsAt:"2028-02-28T23:45Z", endsAt:"2028-02-29T00:30Z" }, "UTC"))
+    .toContain("29 Feb 2028");
+  expect(intervalEnd({ startsAt:"2027-11-07T05:45Z", endsAt:"2027-11-07T06:30Z" }, "America/New_York"))
+    .toContain("GMT-05:00");
 });

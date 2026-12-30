@@ -11,6 +11,12 @@ export const events = {
 };
 
 export const decisions = {
+  ACCEPTED: ["Accept invitation", "response",
+    "You are confirming this time. Joining details will be available until the interview ends.", { response:"ACCEPTED" }],
+  DECLINED: ["Decline invitation", "response",
+    "This ends the current invitation. It does not withdraw your application.", { response:"DECLINED" }],
+  RESCHEDULE_REQUESTED: ["Request another time", "reschedule-request",
+    "Your existing appointment stays in place until the recruiter changes it."],
   RESCHEDULED: ["Replace invitation", "reschedule",
     "The previous details will be removed. The applicant must accept the new invitation, even if they accepted before."],
   RESCHEDULE_DECLINED: ["Decline request", "decline-request", "The original appointment will stay in place."],

@@ -5,7 +5,7 @@ import { Alert, Button } from "../../components/index.js";
 import { RequestState } from "../applicant/applications/ApplicationState.jsx";
 import { booking } from "./api.js";
 import { modes, statuses } from "./model.js";
-import { here, stamp, formatTime, lengthOf } from "./time.js";
+import { here, stamp, intervalEnd, lengthOf } from "./time.js";
 import "./interviews.css";
 
 export function Loading({ query, label = "Loading interviews" }) {
@@ -31,7 +31,7 @@ export function Badge({ item }) {
 
 export function Interval({ slot, organizer = true }) {
   return <div className="iv-time">
-    <time dateTime={slot.startsAt}>{stamp(slot.startsAt)} – {formatTime(slot.endsAt)}</time>
+    <time dateTime={slot.startsAt}>{stamp(slot.startsAt)} – {intervalEnd(slot)}</time>
     <span>{here} · {lengthOf(slot)} min</span>
     {organizer && slot.zoneId !== here && <span>{slot.zoneId} · {stamp(slot.startsAt,slot.zoneId)} – {stamp(slot.endsAt,slot.zoneId)}</span>}
   </div>;

@@ -1,6 +1,13 @@
 const pad = n => String(n).padStart(2, "0");
 export const here = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-export const zones = [...new Set([here, "UTC", ...Intl.supportedValuesOf("timeZone")])];
+// ICU may list older IANA names even when the modern spelling is accepted by both runtimes.
+const aliases = ["Asia/Kolkata", "Asia/Kathmandu", "Europe/Kyiv"].filter(zone => {
+  try {
+    new Intl.DateTimeFormat("en-GB", { timeZone: zone });
+    return true;
+  } catch { return false; }
+});
+export const zones = [...new Set([here, "UTC", ...Intl.supportedValuesOf("timeZone"), ...aliases])].sort();
 
 function parts(ms, zone) {
   const fmt = new Intl.DateTimeFormat("en-GB", {
@@ -58,8 +65,14 @@ export function stamp(value, zone = here) {
   }).format(new Date(value));
 }
 
-export function formatTime(value) {
-  return new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(value));
+export function intervalEnd(slot, zone = here) {
+  const start = parts(Date.parse(slot.startsAt), zone);
+  const end = parts(Date.parse(slot.endsAt), zone);
+  const offsetAtStart = localMs(start.day, start.time) - Date.parse(slot.startsAt);
+  const offsetAtEnd = localMs(end.day, end.time) - Date.parse(slot.endsAt);
+  return start.day === end.day && offsetAtStart === offsetAtEnd
+    ? end.time
+    : stamp(slot.endsAt, zone);
 }
 
 export function lengthOf(slot) {

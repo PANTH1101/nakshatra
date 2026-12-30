@@ -44,7 +44,8 @@ function mount(route = applyPath, overrides = {}, role = "APPLICANT") {
     "/api/v1/applicant/resumes": { resumes: [resume, { ...resume, displayName: "Design", id: "design" }] },
     "/api/v1/applicant/resumes/library": { resume, versions: [docx, pdf] },
     "/api/v1/applicant/resumes/design": { resume: { ...resume, id: "design" }, versions: [docx] },
-    [lookup]: { applicationId: null }, [submit]: detail, [list]: page, [item]: detail, ...overrides,
+    [lookup]: { applicationId: null }, [submit]: detail, [list]: page, [item]: detail,
+    [item + "/interviews"]: { items:[], page:0, totalElements:0, totalPages:0 }, ...overrides,
   };
   apiClient.defaults.adapter = async config => {
     const { url, method, data, params } = config;
@@ -231,7 +232,9 @@ it.each([["SUBMITTED","Submitted"],["UNDER_REVIEW","Under review"],["SHORTLISTED
   expect(within(history).getAllByText(label).length).toBeGreaterThan(0);
   expect(screen.queryByRole("button", { name: "Withdraw application" }) !== null)
     .toBe(!["REJECTED","WITHDRAWN"].includes(status));
-  expect(calls.map(call => call.url)).toEqual([item]);
+  const rounds = ["SHORTLISTED", "WITHDRAWN", "REJECTED"].includes(status);
+  if (rounds) expect(await screen.findByRole("heading",{ name:"Interviews" })).toBeVisible();
+  expect(calls.map(call => call.url)).toEqual(rounds ? [item, item + "/interviews"] : [item]);
 });
 
 it("renders stored text literally and handles protected history without live reads", async () => {

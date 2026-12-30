@@ -62,7 +62,9 @@ function Actions({ item, role, submit, pending, error }) {
           submit(signal => decide(role,item,current[1],current[3] || {},signal))}>Confirm {current?.[0].toLowerCase()}</Button>
       </>}>
       {current && <div className="iv iv-confirm"><strong>{item.title}</strong><Interval slot={item} />
-        <p>{current[2]}</p>
+        <p>{choice === "CANCELLED" && role === "applicant"
+          ? "This cancels your accepted appointment. Your application will stay submitted. To withdraw it, use your application page."
+          : current[2]}</p>
         {error && <Alert variant="danger">{error}</Alert>}
       </div>}
     </Modal>
@@ -113,6 +115,9 @@ function Review({ role, id }) {
             <Joining item={item} manager={manager} />
             {item.proposal && <div className="iv-compare"><strong>Requested time</strong><Interval slot={item.proposal} />
               <p>The original appointment remains reserved until the recruiter replaces it.</p></div>}
+            {!manager && item.status === "SCHEDULED" && item.events.some(event => event.kind === "RESCHEDULED") &&
+              <p className="iv-notice">This is a replacement invitation. Please accept the new time to confirm it.</p>}
+            {!manager && item.status === "ACCEPTED" && <p>Cancelling the interview and withdrawing the application are separate decisions.</p>}
             <Actions key={item.revision + "/" + version} item={item} role={role} {...decision} />
             <Link className="iv-link" state={{ page:state?.page }} to={parent}>
               <FileText size={17} aria-hidden="true" /> View application</Link>
