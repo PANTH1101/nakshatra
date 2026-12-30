@@ -19,7 +19,7 @@ export function DateTime({ value }) {
 
 const labels = {
   SUBMITTED: "Submitted", UNDER_REVIEW: "Under review", SHORTLISTED: "Shortlisted",
-  REJECTED: "Rejected", WITHDRAWN: "Withdrawn",
+  REJECTED: "Rejected", WITHDRAWN: "Withdrawn", HIRED: "Hired",
 };
 
 export function Status({ value }) {

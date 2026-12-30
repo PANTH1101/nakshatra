@@ -1,0 +1,34 @@
+.offers-workspace { display: grid; gap: 1.25rem; max-width: 66rem; margin-inline: auto; }
+.offer-section { display: grid; gap: 1rem; min-width: 0; }
+.offer-section > :is(h2, p), .offer-list, .offer-terms { margin: 0; }
+.offer-badge { border-radius: 999px; background: #f0f1f3; color: #262b33; padding: .3rem .65rem; font-size: .84rem; width: fit-content; }
+.offer-badge[data-status="PENDING"] { background: #e9f0fc; color: #24466d; }
+.offer-list { list-style: none; padding: 0; display: grid; gap: .55rem; }
+.offer-list a { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: .8rem;
+  border: 1px solid #dedfe3; border-radius: .65rem; padding: .9rem; text-decoration: none; color: inherit; }
+.offer-list a:hover { background: #f5f7fa; }
+.offer-list small { display: block; color: #555966; }
+.offer-list a span, .offer-terms dd { overflow-wrap: anywhere; }
+.offer-pages, .offer-actions { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.offer-columns { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.offer-terms, .offer-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; }
+.offer-terms dt { font-weight: 600; }
+.offer-terms dd { margin: .25rem 0 0; white-space: pre-wrap; }
+.offer-terms ul { margin: 0; padding-inline-start: 1rem; }
+.offer-filter { display: grid; gap: .25rem; max-width: 16rem; }
+.offer-form label { display: grid; gap: .25rem; align-content: start; min-width: 0; }
+.offer-form :is(input, select, textarea), .offer-filter select {
+  width: 100%; padding: .55rem; border: 1px solid #92969f; border-radius: .4rem; background: white;
+  color: inherit; font: inherit; box-sizing: border-box;
+}
+.offer-form :is(input, select, textarea):focus-visible, .offer-filter select:focus-visible, .offer-list a:focus-visible {
+  outline: 2px solid #315c95; outline-offset: 2px;
+}
+.offer-form .offer-wide { grid-column: 1 / -1; }
+@media (max-width: 700px) {
+  .offer-columns, .offer-terms { grid-template-columns: minmax(0, 1fr); }
+  .offer-list a { grid-template-columns: minmax(0, 1fr) auto; }
+}
+@media (max-width: 440px) {
+  .offer-form { grid-template-columns: minmax(0, 1fr); }
+}

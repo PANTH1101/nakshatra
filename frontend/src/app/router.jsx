@@ -36,6 +36,16 @@ async function loadRecruiterRound() {
   return { Component: RecruiterRound };
 }
 
+async function loadRecruiterOffers() {
+  const { RecruiterOffers } = await import("../features/offers/RecruiterOffers.jsx");
+  return { Component: RecruiterOffers };
+}
+
+async function loadRecruiterOffer() {
+  const { RecruiterOfferDetail } = await import("../features/offers/RecruiterOffers.jsx");
+  return { Component: RecruiterOfferDetail };
+}
+
 async function loadDashboard() {
   const { JobDashboard } = await import("../features/recruiter/jobs/JobDashboard.jsx");
   return { Component: JobDashboard };
@@ -167,10 +177,8 @@ export const router = createBrowserRouter([
           },
           { path: "interviews", lazy: loadRecruiterInterviews },
           { path: "interviews/:interviewId", lazy: loadRecruiterRound },
-          {
-            path: "offers",
-            element: <PlaceholderPage title="Offers" />,
-          },
+          { path: "offers", lazy: loadRecruiterOffers },
+          { path: "offers/:offerId", lazy: loadRecruiterOffer },
           {
             path: "company",
             element: <PlaceholderPage title="Company Profile" />,

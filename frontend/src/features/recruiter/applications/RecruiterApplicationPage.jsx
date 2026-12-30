@@ -1,3 +1,4 @@
+import { RecruiterOfferHistory } from "../../offers/RecruiterOffers.jsx";
 import { RoundsPanel } from "../../interviews/RoundsPanel.jsx";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
@@ -68,7 +69,7 @@ function ReviewActions({ calendarBusy, detail, onUpdate, refresh }) {
     {allowed.length ? <div className="review-actions">
       {allowed.map(status => <Button key={status} variant={status === "REJECTED" ? "secondary" : "primary"}
         disabled={pending || calendarBusy} onClick={() => setDecision(status)}>{decisions[status][0]}</Button>)}
-    </div> : <p>{["WITHDRAWN", "REJECTED"].includes(detail.status)
+    </div> : <p>{["WITHDRAWN", "REJECTED", "HIRED"].includes(detail.status)
       ? "This application is final. Its status can no longer be changed."
       : "Review actions are unavailable for this status."}</p>}
     <Modal title={decision ? decisions[decision][0] + " application?" : ""} isOpen={Boolean(decision)}
@@ -78,7 +79,7 @@ function ReviewActions({ calendarBusy, detail, onUpdate, refresh }) {
         <Button variant={decision === "REJECTED" ? "danger" : "primary"} isLoading={pending}
           aria-label="Confirm decision" onClick={confirm}>Confirm decision</Button>
       </>}>
-      {decision === "REJECTED" && <Alert variant="warning">Rejecting this application also cancels any open interview.</Alert>}
+      {decision === "REJECTED" && <Alert variant="warning">Rejecting this application cancels any open interview and withdraws any pending offer.</Alert>}
       {decision && <p>{decisions[decision][1]}</p>}
       {pending && <p role="status">Saving decision…</p>}
     </Modal>
@@ -93,6 +94,7 @@ function ReceivedApplication({ jobId, id, search }) {
   const title = useRef(null);
   const detail = replacement ?? data;
   const [scheduling, setScheduling] = useState(false);
+  const [offerEditing, setOfferEditing] = useState(false);
 
   useEffect(() => {
     if (notice) title.current?.focus({ preventScroll: true });
@@ -135,12 +137,15 @@ function ReceivedApplication({ jobId, id, search }) {
           </section>
         </div>
         <aside className="review-column" aria-label="Review and application activity">
-          <ReviewActions calendarBusy={scheduling} detail={detail} refresh={refresh} onUpdate={updated => {
+          <ReviewActions calendarBusy={scheduling || offerEditing} detail={detail} refresh={refresh} onUpdate={updated => {
             setReplacement(updated);
             setNotice({ message: "Application status updated.", variant: "success" });
           }} />
-          {["SHORTLISTED","REJECTED","WITHDRAWN"].includes(detail.status) &&
+          {["SHORTLISTED","REJECTED","WITHDRAWN","HIRED"].includes(detail.status) &&
             <RoundsPanel key={detail.revision} role="recruiter" detail={detail} locked={scheduling} setLocked={setScheduling} />}
+          {["SHORTLISTED","REJECTED","WITHDRAWN","HIRED"].includes(detail.status) &&
+            <RecruiterOfferHistory key={detail.revision} jobId={detail.jobId} applicationId={detail.id}
+              disabled={scheduling} editing={offerEditing} setEditing={setOfferEditing} />}
           <SubmittedResume key={detail.revision} detail={detail} refresh={refresh} />
           <Timeline events={detail.history} />
         </aside>

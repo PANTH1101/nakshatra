@@ -17,6 +17,7 @@ const statuses = {
   SHORTLISTED: "Shortlisted",
   REJECTED: "Rejected",
   WITHDRAWN: "Withdrawn",
+  HIRED: "Hired",
 };
 const lastSupportedPage = 1000;
 

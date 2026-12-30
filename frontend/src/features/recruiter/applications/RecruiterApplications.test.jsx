@@ -42,6 +42,9 @@ function mount(path, overrides = {}, role = "RECRUITER", roles = [role]) {
     ["get " + detailPath + "/interviews"]: () => ({
       ...serverPage([]), canSchedule: true, applicationRevision: 4, activeInterviewId: null,
     }),
+    ["get " + detailPath + "/offers"]: () => ({
+      offers:serverPage([]), canIssue:false, reason:"NOT_SHORTLISTED", applicationRevision:4,
+    }),
     ...overrides,
   };
   const calls = [];
@@ -271,7 +274,8 @@ it("requires a new explicit confirmation and fresh revision after a conflict", a
   expect(calls.filter(call => call.key === "patch " + detailPath + "/status").map(call => call.body))
     .toEqual([{ status: "UNDER_REVIEW", expectedRevision: 2 }, { status: "SHORTLISTED", expectedRevision: 3 }]);
   expect(await screen.findByRole("button", { name: "Schedule interview" })).toBeVisible();
-  expect(calls.at(-1).key).toBe("get " + detailPath + "/interviews");
+  expect(calls.slice(-2).map(call => call.key)).toEqual(expect.arrayContaining(
+    ["get " + detailPath + "/interviews", "get " + detailPath + "/offers"]));
   expect(screen.queryByRole("button", { name: "Shortlist" })).not.toBeInTheDocument();
 });
 
@@ -304,4 +308,15 @@ it("refreshes after an ambiguous write without resending it or claiming the outc
   expect(screen.queryByText("Application status updated.")).not.toBeInTheDocument();
   expect(within(screen.getByRole("list")).getByText("Rejected")).toBeInTheDocument();
   expect(calls.filter(call => call.key.startsWith("patch"))).toHaveLength(1);
+});
+
+it("shows the Hired application without review mutations and retains histories", async () => {
+  mount(detailPath, {
+    ["get " + detailPath]: () => changed("HIRED",3),
+    ["get " + detailPath + "/interviews"]: () => ({ ...serverPage([]), canSchedule:false, reason:"NOT_SHORTLISTED" }),
+  });
+  expect(await screen.findByText(/application is final/)).toBeVisible();
+  expect(screen.queryByRole("button",{ name:"Reject" })).not.toBeInTheDocument();
+  expect(await screen.findByRole("heading",{ name:"Offers" })).toBeVisible();
+  expect(screen.getAllByText("Hired").length).toBeGreaterThan(1);
 });
