@@ -44,3 +44,6 @@ export async function decide(role, item, action, fields, signal) {
   }
   return result;
 }
+
+export const applicantHistory = (applicationId, page, signal) =>
+  read("/api/v1" + applicationPath("applicant",{ applicationId }) + "/offers", { page, size: 5 }, signal);

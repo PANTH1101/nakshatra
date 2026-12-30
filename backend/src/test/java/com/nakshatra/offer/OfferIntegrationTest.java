@@ -301,6 +301,33 @@ class OfferIntegrationTest {
         assertThat(code).isEqualTo(429);
     }
 
+    @Test
+    void applicantHistoryAndApplicationStatusFilterUseOnlyTheApplicantsRows() throws Exception {
+        var p = OfferFixture.parent(db);
+        var outsider = OfferFixture.parent(db);
+        var candidate = login(p.applicant());
+        var stranger = login(outsider.applicant());
+        UUID id = issue(p);
+        UUID foreign = issue(outsider);
+        String path = "/api/v1/applicant/applications/" + p.application() + "/offers";
+        var history = call(candidate,"GET",path+"?page=0&size=1",null,true,200);
+        assertThat(history.path("totalElements").asInt()).isOne();
+        assertThat(history.at("/items/0/id").asText()).isEqualTo(id.toString());
+        assertThat(history.toString()).doesNotContain(foreign.toString(),"7500","Private terms");
+        call(stranger,"GET",path,null,true,404);
+        call(null,"GET",path,null,true,401);
+        call(candidate,"GET",path+"?status=PENDING",null,true,400);
+
+        offers.respond(p.applicant(),id,FIRST,true);
+        String filter = "/api/v1/applicant/applications?status=";
+        var hired = call(candidate,"GET",filter+"HIRED",null,true,200);
+        assertThat(hired.path("totalElements").asInt()).isOne();
+        assertThat(hired.at("/items/0/status").asText()).isEqualTo("HIRED");
+        assertThat(call(candidate,"GET",filter+"SHORTLISTED",null,true,200).path("totalElements").asInt()).isZero();
+        assertThat(call(stranger,"GET",filter+"HIRED",null,true,200).path("totalElements").asInt()).isZero();
+        call(candidate,"GET",filter+"UNKNOWN",null,true,400);
+    }
+
     private List<Object> race(Callable<?> left, Callable<?> right) throws Exception {
         var start = new CountDownLatch(1);
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {

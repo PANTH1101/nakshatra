@@ -32,7 +32,7 @@ public class RecruiterApplicationController {
     public ApiResponse<Page<Summary>> list(@AuthenticationPrincipal UUID actor, @PathVariable UUID jobId,
                                             @RequestParam MultiValueMap<String, String> parameters) {
         return ApiResponse.success("Applications retrieved",
-                applications.list(new Scope(actor, jobId), Query.parse(parameters, true)));
+                applications.list(new Scope(actor, jobId), Query.parse(parameters)));
     }
 
     @GetMapping("/{applicationId}")

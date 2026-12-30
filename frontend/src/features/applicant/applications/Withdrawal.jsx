@@ -28,7 +28,7 @@ export function Withdrawal({ detail, updated, refresh }) {
         <Button variant="secondary" disabled={pending} onClick={() => setOpen(false)}>Keep application</Button>
         <Button variant="danger" aria-label="Confirm withdrawal" isLoading={pending} onClick={confirm}>Confirm withdrawal</Button>
       </>}>
-      {detail.status === "SHORTLISTED" && <p>Withdrawing also cancels any open interview. To cancel only your appointment, use Interviews instead.</p>}
+      {detail.status === "SHORTLISTED" && <p>Withdrawing also cancels any open interview. Any pending offer will also be withdrawn. To cancel only your appointment, use Interviews instead.</p>}
       <p>Withdrawal is final. You can’t reapply to this job while the application remains linked to your account.</p>
       <p>Withdrawal doesn’t immediately delete the submitted profile, resume or application history.</p>
       {pending && <Alert>Withdrawing application…</Alert>}

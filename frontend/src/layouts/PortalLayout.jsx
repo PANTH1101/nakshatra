@@ -22,7 +22,7 @@ function WorkspaceLinks({ variant }) {
       {variant === "applicant" && <NavLink to="/applicant/jobs"><BriefcaseBusiness size={18} aria-hidden="true" />Find Jobs</NavLink>}
       {variant === "applicant" && <NavLink to="/applicant/applications"><ClipboardList size={18} aria-hidden="true" />My Applications</NavLink>}
       <NavLink to={root + "/interviews"}><CalendarDays size={18} aria-hidden="true" />Interviews</NavLink>
-      {variant === "recruiter" && <NavLink to={root + "/offers"}><FileCheck2 size={18} aria-hidden="true" />Offers</NavLink>}
+      <NavLink to={root + "/offers"}><FileCheck2 size={18} aria-hidden="true" />Offers</NavLink>
       {variant === "recruiter" && <Link to="/jobs">Browse jobs <ArrowUpRight size={16} aria-hidden="true" /></Link>}
       <Link className="workspace-home" to="/">Public home <ArrowUpRight size={16} aria-hidden="true" /></Link>
     </nav>

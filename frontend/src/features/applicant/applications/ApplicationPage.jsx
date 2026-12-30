@@ -1,3 +1,4 @@
+import { ApplicantOfferHistory } from "../../offers/ApplicantOffers.jsx";
 import { RoundsPanel } from "../../interviews/RoundsPanel.jsx";
 import { useAuth } from "../../../app/useAuth.js";
 import { useCallback, useEffect, useState } from "react";
@@ -35,7 +36,7 @@ function PrivateResume({ detail, refresh }) {
   </>;
 }
 
-function Detail({ id, submitted, page }) {
+function Detail({ id, submitted, page, status }) {
   const load = useCallback(signal => application(id, signal), [id]);
   const { data, error, reload } = useApplication(load);
   const [replacement, setReplacement] = useState(null);
@@ -46,8 +47,11 @@ function Detail({ id, submitted, page }) {
     setReplacement(null);
     reload();
   }
+  const listParams = new URLSearchParams();
+  if (page) listParams.set("page",page);
+  if (status) listParams.set("status",status);
   return <>
-    <Link className="workspace-back" to={"/applicant/applications" + (page ? "?page=" + page : "")}><ArrowLeft size={16} aria-hidden="true" /> My Applications</Link>
+    <Link className="workspace-back" to={"/applicant/applications" + (listParams.size ? "?" + listParams : "")}><ArrowLeft size={16} aria-hidden="true" /> My Applications</Link>
     {notice && <Alert variant={submitted || detail?.status === "WITHDRAWN" ? "success" : "info"}
       onClose={() => setNotice("")}>{notice}</Alert>}
     {!detail ? <RequestState label="Loading application" error={error} retry={reload}
@@ -71,8 +75,10 @@ function Detail({ id, submitted, page }) {
             <section className="workspace-card"><h2>Submitted profile</h2><ProfileSnapshot profile={detail.applicantSnapshot} /></section>
           </div>
           <aside className="workspace-stack" aria-label="Application activity">
-            {["SHORTLISTED","WITHDRAWN","REJECTED"].includes(detail.status) &&
+            {["SHORTLISTED","WITHDRAWN","REJECTED","HIRED"].includes(detail.status) &&
               <RoundsPanel key={detail.revision} role="applicant" detail={detail} />}
+            {["SHORTLISTED","WITHDRAWN","REJECTED","HIRED"].includes(detail.status) &&
+              <ApplicantOfferHistory key={detail.revision} id={detail.id} />}
             <Timeline events={detail.history} />
             <section className="workspace-card">
               <h2>Submitted resume</h2>
@@ -99,6 +105,6 @@ export function ApplicationPage() {
   }, [navigate, pathname, submitted]);
   return <div className="submission-page workflow-workspace workspace-receipt">
     <Detail key={[user.userId, applicationId].join("/")} id={applicationId} submitted={submitted}
-      page={Number.isInteger(state?.page) ? state.page : 0} />
+      page={Number.isInteger(state?.page) ? state.page : 0} status={state?.status} />
   </div>;
 }

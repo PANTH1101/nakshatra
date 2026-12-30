@@ -45,7 +45,8 @@ function mount(route = applyPath, overrides = {}, role = "APPLICANT") {
     "/api/v1/applicant/resumes/library": { resume, versions: [docx, pdf] },
     "/api/v1/applicant/resumes/design": { resume: { ...resume, id: "design" }, versions: [docx] },
     [lookup]: { applicationId: null }, [submit]: detail, [list]: page, [item]: detail,
-    [item + "/interviews"]: { items:[], page:0, totalElements:0, totalPages:0 }, ...overrides,
+    [item + "/interviews"]: { items:[], page:0, totalElements:0, totalPages:0 },
+    [item + "/offers"]: { items:[], page:0, totalElements:0, totalPages:0 }, ...overrides,
   };
   apiClient.defaults.adapter = async config => {
     const { url, method, data, params } = config;
@@ -223,7 +224,7 @@ it("retries a failed page read", async () => {
 });
 
 it.each([["SUBMITTED","Submitted"],["UNDER_REVIEW","Under review"],["SHORTLISTED","Shortlisted"],
-  ["REJECTED","Rejected"],["WITHDRAWN","Withdrawn"]])("renders actual history for %s", async (status, label) => {
+  ["REJECTED","Rejected"],["WITHDRAWN","Withdrawn"],["HIRED","Hired"]])("renders actual history for %s", async (status, label) => {
   const { calls } = mount(detailPath, { [item]: { ...detail, status, history: [
     ...detail.history, { sequence: 1, toStatus: status, occurredAt: uploaded },
   ] } });
@@ -231,10 +232,10 @@ it.each([["SUBMITTED","Submitted"],["UNDER_REVIEW","Under review"],["SHORTLISTED
   const history = screen.getByText("Status history").nextElementSibling;
   expect(within(history).getAllByText(label).length).toBeGreaterThan(0);
   expect(screen.queryByRole("button", { name: "Withdraw application" }) !== null)
-    .toBe(!["REJECTED","WITHDRAWN"].includes(status));
-  const rounds = ["SHORTLISTED", "WITHDRAWN", "REJECTED"].includes(status);
+    .toBe(!["REJECTED","WITHDRAWN","HIRED"].includes(status));
+  const rounds = ["SHORTLISTED", "WITHDRAWN", "REJECTED", "HIRED"].includes(status);
   if (rounds) expect(await screen.findByRole("heading",{ name:"Interviews" })).toBeVisible();
-  expect(calls.map(call => call.url)).toEqual(rounds ? [item, item + "/interviews"] : [item]);
+  expect(calls.map(call => call.url).sort()).toEqual((rounds ? [item, item + "/interviews", item + "/offers"] : [item]).sort());
 });
 
 it("renders stored text literally and handles protected history without live reads", async () => {
@@ -345,4 +346,16 @@ it("reloads a revoked file and removes the stale download action", async () => {
   await screen.findByText(/profile details are no longer available/i);
   expect(screen.queryByRole("button", { name: /download/i })).toBeNull();
   expect(loads).toBe(2);
+});
+
+it("filters Hired applications on the server and carries the filter back from detail", async () => {
+  const { calls } = mount(mine, { [list]: config => ({
+    ...page, items: config.params.status ? page.items.map(row => ({ ...row, status: "HIRED" })) : page.items,
+  }), [item]: { ...detail, status:"HIRED" } });
+  fireEvent.change(screen.getByLabelText("Application status"), { target:{ value:"HIRED" } });
+  expect(await screen.findByText("Hired")).toBeVisible();
+  expect(calls.at(-1).params).toEqual({ page:0, size:10, status:"HIRED" });
+  fireEvent.click(screen.getByRole("link",{name:/Hired/}));
+  const links = await screen.findAllByRole("link",{ name:"My Applications" });
+  expect(links.some(link => link.getAttribute("href") === "/applicant/applications?status=HIRED")).toBe(true);
 });

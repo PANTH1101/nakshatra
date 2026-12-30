@@ -15,7 +15,7 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/api/v1/applicant/offers")
+@RequestMapping("/api/v1/applicant")
 @PreAuthorize("hasRole('APPLICANT')")
 public class ApplicantOfferController {
     private final OfferQueries queries;
@@ -28,27 +28,34 @@ public class ApplicantOfferController {
         this.requests = requests;
     }
 
-    @GetMapping
+    @GetMapping("/offers")
     public ApiResponse<Page<Summary>> list(@AuthenticationPrincipal UUID actor,
                                            @RequestParam MultiValueMap<String,String> params) {
         return ApiResponse.success("Offers retrieved",queries.list(new Owner(actor,false),OfferQuery.parse(params,false,false)));
     }
 
-    @GetMapping("/{offerId}")
+    @GetMapping("/applications/{applicationId}/offers")
+    public ApiResponse<Page<Summary>> history(@AuthenticationPrincipal UUID actor, @PathVariable UUID applicationId,
+                                              @RequestParam MultiValueMap<String,String> params) {
+        return ApiResponse.success("Application offers retrieved",
+                queries.applicantHistory(actor,applicationId,OfferQuery.parse(params,false,true)));
+    }
+
+    @GetMapping("/offers/{offerId}")
     public ApiResponse<Detail> detail(@AuthenticationPrincipal UUID actor, @PathVariable UUID offerId,
                                       @RequestParam MultiValueMap<String,String> params) {
         OfferQuery.requireEmpty(params);
         return ApiResponse.success("Offer retrieved",queries.detail(new Owner(actor,false),offerId));
     }
 
-    @PatchMapping(path="/{offerId}/accept", consumes="application/json")
+    @PatchMapping(path="/offers/{offerId}/accept", consumes="application/json")
     public ApiResponse<Detail> accept(@AuthenticationPrincipal UUID actor, @PathVariable UUID offerId,
             @RequestBody byte[] body, @RequestParam MultiValueMap<String,String> params) {
         OfferQuery.requireEmpty(params);
         return ApiResponse.success("Offer accepted",service.respond(actor,offerId,requests.decision(body),true));
     }
 
-    @PatchMapping(path="/{offerId}/decline", consumes="application/json")
+    @PatchMapping(path="/offers/{offerId}/decline", consumes="application/json")
     public ApiResponse<Detail> decline(@AuthenticationPrincipal UUID actor, @PathVariable UUID offerId,
             @RequestBody byte[] body, @RequestParam MultiValueMap<String,String> params) {
         OfferQuery.requireEmpty(params);

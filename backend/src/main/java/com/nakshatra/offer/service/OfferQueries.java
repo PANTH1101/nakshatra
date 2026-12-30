@@ -70,6 +70,12 @@ public class OfferQueries {
         return page(owner, null, query);
     }
 
+    public Page<Summary> applicantHistory(UUID applicant, UUID application, OfferQuery query) {
+        var owner = new Owner(applicant,false);
+        parent(owner,application,null,false);
+        return page(owner,application,query);
+    }
+
     public Eligibility eligibility(Owner owner, UUID job, UUID application, OfferQuery query) {
         var parent = parent(owner,application,job,false);
         var now = db.queryForObject("SELECT transaction_timestamp()", OffsetDateTime.class).toInstant();

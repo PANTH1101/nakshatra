@@ -4,8 +4,8 @@ import { saveDownload } from "../resumes/resumeApi.js";
 const root = "/api/v1/applicant/applications";
 const path = id => root + "/" + encodeURIComponent(id);
 
-export async function applications(page, signal) {
-  const response = await apiClient.get(root, { params: { page, size: 10 }, signal });
+export async function applications(page, signal, status) {
+  const response = await apiClient.get(root, { params: { page, size: 10, ...(status ? { status } : {}) }, signal });
   return response.data.data;
 }
 

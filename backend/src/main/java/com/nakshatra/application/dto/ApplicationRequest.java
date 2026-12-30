@@ -45,8 +45,8 @@ public sealed interface ApplicationRequest {
             implements ApplicationRequest {}
 
     record Query(JobQuery.Pagination pagination, ApplicationStatus status) {
-        public static Query parse(MultiValueMap<String, String> params, boolean recruiter) {
-            var allowed = recruiter ? Set.of("status", "page", "size") : Set.of("page", "size");
+        public static Query parse(MultiValueMap<String, String> params) {
+            var allowed = Set.of("status", "page", "size");
             params.forEach((key, values) -> {
                 if (!allowed.contains(key) || values.size() != 1) {
                     throw new InvalidRequestException("Unknown or repeated application query parameter");

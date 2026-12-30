@@ -58,7 +58,7 @@ public class ApplicantApplicationController {
     public ApiResponse<Page<Summary>> list(@AuthenticationPrincipal UUID actor,
                                             @RequestParam MultiValueMap<String, String> parameters) {
         return ApiResponse.success("Applications retrieved",
-                applications.list(new Scope(actor, null), Query.parse(parameters, false)));
+                applications.list(new Scope(actor, null), Query.parse(parameters)));
     }
 
     @GetMapping("/applications/{applicationId}")
