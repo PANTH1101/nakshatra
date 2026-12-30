@@ -13,15 +13,20 @@ import com.nakshatra.job.repository.JobRepository;
 import java.time.OffsetDateTime;
 import java.util.Currency;
 import java.util.UUID;
+import com.nakshatra.application.service.SubmissionLifecycle;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class RecruiterJobService {
+    private final ApplicationEventPublisher events;
     private final JobRepository jobs;
 
-    public RecruiterJobService(JobRepository jobs) {
+    public RecruiterJobService(JobRepository jobs,
+            ApplicationEventPublisher events) {
+        this.events = events;
         this.jobs = jobs;
     }
 
@@ -81,6 +86,7 @@ public class RecruiterJobService {
         checkRevision(job, revision);
         require(job.status() == JobStatus.PUBLISHED, "Only published listings can be closed");
         job.close(now);
+        events.publishEvent(new SubmissionLifecycle.ListingClosed(id));
         return JobResponse.OwnedDetail.from(job);
     }
 

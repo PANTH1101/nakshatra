@@ -5,6 +5,8 @@ import com.nakshatra.resume.storage.ResumeStorageEnabled;
 import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
+import com.nakshatra.application.service.SubmissionLifecycle;
+import org.springframework.context.ApplicationEventPublisher;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -15,6 +17,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 @ResumeStorageEnabled
 public class ApplicationRetention {
+    private final ApplicationEventPublisher events;
     private static final Logger log = LoggerFactory.getLogger(ApplicationRetention.class);
     private static final int BATCH = 25;
     private final JdbcTemplate db;
@@ -22,7 +25,9 @@ public class ApplicationRetention {
     private final ResumeStorage storage;
     private String cursor = "";
 
-    public ApplicationRetention(JdbcTemplate db, PlatformTransactionManager manager, ResumeStorage storage) {
+    public ApplicationRetention(JdbcTemplate db, PlatformTransactionManager manager, ResumeStorage storage,
+            ApplicationEventPublisher events) {
+        this.events = events;
         this.db = db;
         this.transactions = new TransactionTemplate(manager);
         this.storage = storage;
@@ -50,7 +55,7 @@ public class ApplicationRetention {
     }
 
     private int revokeExpired() {
-        return db.update("""
+        var revoked = db.queryForList("""
                 WITH due AS MATERIALIZED (
                     SELECT a.id,v.cutoff FROM app.job_applications a JOIN app.application_access v ON v.id=a.id
                     WHERE v.state='AVAILABLE' AND (v.cutoff <= statement_timestamp() OR v.history_until <= statement_timestamp())
@@ -64,7 +69,10 @@ public class ApplicationRetention {
                 )
                 UPDATE app.job_application_attachments f SET state='PURGE_PENDING', purge_after=due.cutoff
                 FROM due WHERE f.application_id=due.id
-                """, BATCH);
+                RETURNING f.application_id
+                """, UUID.class, BATCH);
+        if (!revoked.isEmpty()) events.publishEvent(new SubmissionLifecycle.Purge(revoked));
+        return revoked.size();
     }
 
     // Retire even if the provider is down. Transfer only the opaque cleanup key and retry data.

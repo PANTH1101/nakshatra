@@ -16,7 +16,9 @@ import com.nakshatra.resume.service.ResumeService.Download;
 import com.nakshatra.resume.storage.ResumeStorageEnabled;
 import com.nakshatra.resume.service.ResumeStorageException;
 import java.io.IOException;
+import com.nakshatra.auth.service.CalendarParticipants;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,11 +26,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @ResumeStorageEnabled
 public class ApplicationService {
+    private final CalendarParticipants accounts;
+    private final ApplicationEventPublisher events;
     private final ApplicationRepository applications;
     private final JobRepository jobs;
     private final ApplicationFiles files;
 
-    public ApplicationService(ApplicationRepository applications, JobRepository jobs, ApplicationFiles files) {
+    public ApplicationService(ApplicationRepository applications, JobRepository jobs, ApplicationFiles files,
+            ApplicationEventPublisher events, CalendarParticipants accounts) {
+        this.accounts = accounts;
+        this.events = events;
         this.applications = applications;
         this.jobs = jobs;
         this.files = files;
@@ -52,11 +59,13 @@ public class ApplicationService {
 
     @Transactional
     public Detail transition(Scope actor, UUID id, long expected, ApplicationStatus next) {
+        accounts.lockActorKey(actor.actor());
         if (actor.recruiter()) jobs.findOwned(actor.actor(), actor.jobId(), true).orElseThrow(ApplicationRepository::missing);
         var current = applications.lock(actor, id);
         if (current.revision() != expected) throw new ConflictException("Application revision changed");
         current.status().requireTransition(next, actor.recruiter());
         applications.advance(actor, id, current, next, jobs.databaseTime());
+        if (next.terminal()) events.publishEvent(new SubmissionLifecycle.Terminated(id));
         return applications.detail(actor, id);
     }
 

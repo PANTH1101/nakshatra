@@ -3,6 +3,8 @@ package com.nakshatra.application.retention;
 import com.nakshatra.application.retention.ErasureRegister.Instruction;
 import java.util.Objects;
 import java.util.UUID;
+import com.nakshatra.application.service.SubmissionLifecycle;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class ApplicationPrivacyService {
+    private final ApplicationEventPublisher events;
     public enum Scope { PRIVACY_ERASURE, ACCOUNT_DELETION }
 
     public record Approval(UUID requestId, Scope scope, UUID approvedBy, UUID executedBy) {
@@ -29,7 +32,9 @@ public class ApplicationPrivacyService {
     private final JdbcTemplate db;
     private final ErasureRegister register;
 
-    public ApplicationPrivacyService(JdbcTemplate db, ErasureRegister register) {
+    public ApplicationPrivacyService(JdbcTemplate db, ErasureRegister register,
+            ApplicationEventPublisher events) {
+        this.events = events;
         this.register = register;
         this.db = db;
     }
@@ -64,9 +69,14 @@ public class ApplicationPrivacyService {
                 UPDATE app.jobs SET status='CLOSED',closed_at=statement_timestamp(),updated_at=statement_timestamp(),
                     revision=revision+1 WHERE recruiter_id=? AND status='PUBLISHED'
                 """, account);
+        // Close and lock owned listings before locking submissions. Capture both directions before unlinking.
+        var affected = db.queryForList("""
+                SELECT a.id FROM app.job_applications a JOIN app.jobs j ON j.id=a.job_id
+                WHERE a.applicant_id=? OR j.recruiter_id=? ORDER BY a.id FOR UPDATE OF a
+                """, UUID.class, account, account);
+        events.publishEvent(new SubmissionLifecycle.Purge(affected));
         db.update("UPDATE app.jobs SET recruiter_id=NULL WHERE recruiter_id=? AND status='CLOSED'", account);
 
-        db.queryForList("SELECT id FROM app.job_applications WHERE applicant_id=? ORDER BY id FOR UPDATE", UUID.class, account);
         db.update("""
                 UPDATE app.job_application_upload_staging SET erasure_id=?,owner_id=NULL,
                     expires_at=greatest(created_at+interval '1 microsecond',clock_timestamp())

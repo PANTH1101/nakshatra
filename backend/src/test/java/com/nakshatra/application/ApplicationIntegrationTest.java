@@ -125,6 +125,7 @@ class ApplicationIntegrationTest {
     @Autowired JdbcTemplate db;
     @Autowired ApplicationPrivacyService privacy;
     @Autowired ErasureRegister register;
+    @Autowired org.springframework.context.ApplicationEventPublisher lifecycleEvents;
     @Autowired ApplicationRetention retention;
     @Autowired com.nakshatra.resume.parsing.repository.ResumeParseJobRepository parseJobs;
     @Autowired com.nakshatra.resume.parsing.service.ResumeParsingService parsing;
@@ -1392,7 +1393,7 @@ class ApplicationIntegrationTest {
                 Integer.class,key,approval.requestId())).isOne();
 
         expireProof(approval.requestId());
-        var restarted = new ApplicationRetention(db, manager, storage);
+        var restarted = new ApplicationRetention(db, manager, storage, lifecycleEvents);
         restarted.processBatch();
         assertThatThrownBy(() -> privacy.verifyCompletion(applicant.id(), instruction))
                 .isInstanceOf(IllegalArgumentException.class);
