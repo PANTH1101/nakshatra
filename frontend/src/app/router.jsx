@@ -16,6 +16,16 @@ import { PlaceholderPage } from "./PlaceholderPage.jsx";
 import { ProtectedRoute } from "./ProtectedRoute.jsx";
 import { PublicOnlyRoute } from "./PublicOnlyRoute.jsx";
 
+async function loadRecruiterInterviews() {
+  const { RecruiterInterviews } = await import("../features/interviews/RecruiterInterviews.jsx");
+  return { Component: RecruiterInterviews };
+}
+
+async function loadRecruiterRound() {
+  const { RecruiterRound } = await import("../features/interviews/RecruiterInterviews.jsx");
+  return { Component: RecruiterRound };
+}
+
 async function loadDashboard() {
   const { JobDashboard } = await import("../features/recruiter/jobs/JobDashboard.jsx");
   return { Component: JobDashboard };
@@ -147,10 +157,8 @@ export const router = createBrowserRouter([
             path: "candidates",
             element: <PlaceholderPage title="Candidate Pipeline" />,
           },
-          {
-            path: "interviews",
-            element: <PlaceholderPage title="Interviews" />,
-          },
+          { path: "interviews", lazy: loadRecruiterInterviews },
+          { path: "interviews/:interviewId", lazy: loadRecruiterRound },
           {
             path: "offers",
             element: <PlaceholderPage title="Offers" />,

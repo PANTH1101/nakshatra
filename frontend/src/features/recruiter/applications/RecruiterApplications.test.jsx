@@ -39,6 +39,9 @@ function mount(path, overrides = {}, role = "RECRUITER", roles = [role]) {
     ["get " + jobs + "/" + job.id]: () => job,
     ["get " + list]: () => serverPage([row]),
     ["get " + detailPath]: () => detail,
+    ["get " + detailPath + "/interviews"]: () => ({
+      ...serverPage([]), canSchedule: true, applicationRevision: 4, activeInterviewId: null,
+    }),
     ...overrides,
   };
   const calls = [];
@@ -265,7 +268,10 @@ it("requires a new explicit confirmation and fresh revision after a conflict", a
   expect(calls.filter(call => call.key.startsWith("patch"))).toHaveLength(1);
   fireEvent.click((await choose("Shortlist")).confirm);
   await screen.findByText("Application status updated.");
-  expect(calls.at(-1).body).toEqual({ status: "SHORTLISTED", expectedRevision: 3 });
+  expect(calls.filter(call => call.key === "patch " + detailPath + "/status").map(call => call.body))
+    .toEqual([{ status: "UNDER_REVIEW", expectedRevision: 2 }, { status: "SHORTLISTED", expectedRevision: 3 }]);
+  expect(await screen.findByRole("button", { name: "Schedule interview" })).toBeVisible();
+  expect(calls.at(-1).key).toBe("get " + detailPath + "/interviews");
   expect(screen.queryByRole("button", { name: "Shortlist" })).not.toBeInTheDocument();
 });
 

@@ -1,3 +1,4 @@
+import { RoundsPanel } from "../../interviews/RoundsPanel.jsx";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { ArrowLeft, Download, UserRound } from "lucide-react";
@@ -44,7 +45,7 @@ function SubmittedResume({ detail, refresh }) {
   </section>;
 }
 
-function ReviewActions({ detail, onUpdate, refresh }) {
+function ReviewActions({ calendarBusy, detail, onUpdate, refresh }) {
   const { pending, run } = useAction();
   const [decision, setDecision] = useState(null);
   const allowed = transitions[detail.status] ?? [];
@@ -66,7 +67,7 @@ function ReviewActions({ detail, onUpdate, refresh }) {
     <h2>Review decision</h2>
     {allowed.length ? <div className="review-actions">
       {allowed.map(status => <Button key={status} variant={status === "REJECTED" ? "secondary" : "primary"}
-        disabled={pending} onClick={() => setDecision(status)}>{decisions[status][0]}</Button>)}
+        disabled={pending || calendarBusy} onClick={() => setDecision(status)}>{decisions[status][0]}</Button>)}
     </div> : <p>{["WITHDRAWN", "REJECTED"].includes(detail.status)
       ? "This application is final. Its status can no longer be changed."
       : "Review actions are unavailable for this status."}</p>}
@@ -77,6 +78,7 @@ function ReviewActions({ detail, onUpdate, refresh }) {
         <Button variant={decision === "REJECTED" ? "danger" : "primary"} isLoading={pending}
           aria-label="Confirm decision" onClick={confirm}>Confirm decision</Button>
       </>}>
+      {decision === "REJECTED" && <Alert variant="warning">Rejecting this application also cancels any open interview.</Alert>}
       {decision && <p>{decisions[decision][1]}</p>}
       {pending && <p role="status">Saving decision…</p>}
     </Modal>
@@ -90,6 +92,7 @@ function ReceivedApplication({ jobId, id, search }) {
   const [notice, setNotice] = useState(null);
   const title = useRef(null);
   const detail = replacement ?? data;
+  const [scheduling, setScheduling] = useState(false);
 
   useEffect(() => {
     if (notice) title.current?.focus({ preventScroll: true });
@@ -132,10 +135,12 @@ function ReceivedApplication({ jobId, id, search }) {
           </section>
         </div>
         <aside className="review-column" aria-label="Review and application activity">
-          <ReviewActions detail={detail} refresh={refresh} onUpdate={updated => {
+          <ReviewActions calendarBusy={scheduling} detail={detail} refresh={refresh} onUpdate={updated => {
             setReplacement(updated);
             setNotice({ message: "Application status updated.", variant: "success" });
           }} />
+          {["SHORTLISTED","REJECTED","WITHDRAWN"].includes(detail.status) &&
+            <RoundsPanel key={detail.revision} role="recruiter" detail={detail} locked={scheduling} setLocked={setScheduling} />}
           <SubmittedResume key={detail.revision} detail={detail} refresh={refresh} />
           <Timeline events={detail.history} />
         </aside>
