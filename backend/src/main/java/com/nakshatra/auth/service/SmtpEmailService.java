@@ -74,6 +74,13 @@ public class SmtpEmailService implements EmailService {
                 "Failed to send password-reset email");
     }
 
+    @Override
+    public void sendInterviewUpdate(String recipient, java.net.URI dashboard) {
+        sendPlainTextEmail(recipient, "Interview update from Nakshatra",
+                "Your interview has changed. Sign in to Nakshatra to review the latest details.\n\n" + dashboard,
+                "Dispatched interview email", "Interview email unavailable");
+    }
+
     private void sendPlainTextEmail(
             String toEmail,
             String subject,

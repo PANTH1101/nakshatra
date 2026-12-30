@@ -19,4 +19,9 @@ public class LoggingEmailService implements EmailService {
     public void sendPasswordResetEmail(String toEmail, String rawResetToken) {
         log.info("SMTP is not configured; skipping password-reset email dispatch");
     }
+
+    @Override
+    public void sendInterviewUpdate(String recipient, java.net.URI dashboard) {
+        log.info("SMTP unavailable. Interview email skipped");
+    }
 }

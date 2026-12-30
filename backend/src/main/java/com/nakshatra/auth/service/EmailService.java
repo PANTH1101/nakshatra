@@ -14,4 +14,6 @@ public interface EmailService {
      * Sends a password-reset email containing the one-time raw reset token.
      */
     void sendPasswordResetEmail(String toEmail, String rawResetToken);
+
+    void sendInterviewUpdate(String recipient, java.net.URI dashboard);
 }

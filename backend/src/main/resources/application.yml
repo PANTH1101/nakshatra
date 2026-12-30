@@ -83,6 +83,10 @@ logging:
     org.springframework.ai: OFF
     com.google.genai: OFF
 app:
+  interview:
+    mail:
+      enabled: ${INTERVIEW_MAIL_ENABLED:false}
+      frontend-origin: ${INTERVIEW_FRONTEND_ORIGIN:}
   application:
     retention:
       event-days: 90

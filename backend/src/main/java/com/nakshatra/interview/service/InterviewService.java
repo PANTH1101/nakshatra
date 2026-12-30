@@ -24,6 +24,8 @@ import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.context.ApplicationEventPublisher;
+import com.nakshatra.interview.notification.InterviewUpdate;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,9 +40,11 @@ public class InterviewService {
     private final InterviewRepository rounds;
     private final InterviewEventRepository events;
     private final JdbcTemplate db;
+    private final ApplicationEventPublisher publisher;
 
     public InterviewService(InterviewAccess access, InterviewRepository rounds,
-                            InterviewEventRepository events, JdbcTemplate db) {
+                            InterviewEventRepository events, JdbcTemplate db, ApplicationEventPublisher publisher) {
+        this.publisher = publisher;
         this.access = access;
         this.rounds = rounds;
         this.events = events;
@@ -67,8 +71,7 @@ public class InterviewService {
         var interview = prepare(parent, number, offer, now, null);
         try {
             rounds.insert(interview);
-            events.append(InterviewEvent.invitation(interview));
-            rounds.flush();
+            save(InterviewEvent.invitation(interview));
         } catch (DataIntegrityViolationException collision) {
             if (!(collision.getMostSpecificCause() instanceof java.sql.SQLException failure)
                     || !"23505".equals(failure.getSQLState())) throw collision;
@@ -133,7 +136,12 @@ public class InterviewService {
 
     void record(Interview current, Kind kind, ActorRole actor, Instant now, Interview replacement, InterviewSlot proposal) {
         var event = current.decide(kind, actor, now, replacement, proposal);
+        save(event);
+    }
+
+    private void save(InterviewEvent event) {
         events.append(event);
         rounds.flush();
+        InterviewUpdate.from(event).ifPresent(publisher::publishEvent);
     }
 }
