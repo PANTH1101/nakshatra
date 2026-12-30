@@ -399,7 +399,7 @@ class JobListingIntegrationTest {
     @Test
     void schemaConstraintsAndGeneratedColumnsAreActive() throws Exception {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE success AND version IS NOT NULL", Long.class))
-                .isEqualTo(15L);
+                .isEqualTo(16L);
         var recruiter = login(Role.RECRUITER);
         assertThatThrownBy(() -> jdbc.update("INSERT INTO app.jobs(recruiter_id,title) VALUES (?, 'Invalid owner')",
                 UUID.randomUUID())).isInstanceOf(DataIntegrityViolationException.class);

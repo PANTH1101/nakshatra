@@ -3,10 +3,10 @@ package com.nakshatra.application.entity;
 import com.nakshatra.common.exception.ConflictException;
 
 public enum ApplicationStatus {
-    SUBMITTED, UNDER_REVIEW, SHORTLISTED, REJECTED, WITHDRAWN;
+    SUBMITTED, UNDER_REVIEW, SHORTLISTED, REJECTED, WITHDRAWN, HIRED;
 
     public boolean terminal() {
-        return this == REJECTED || this == WITHDRAWN;
+        return this == REJECTED || this == WITHDRAWN || this == HIRED;
     }
 
     public void requireTransition(ApplicationStatus target, boolean recruiter) {
